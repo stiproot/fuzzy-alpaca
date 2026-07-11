@@ -130,3 +130,53 @@ GTJA_SURVIVORS: dict[str, AlphaSeries] = {
     "gtja191_163": gtja_163,
     "gtja191_171": gtja_171,
 }
+
+
+# --- Slow, economically-motivated prices-only factors (cycle-9, experiment 009) ---------------
+# Unlike the GTJA microstructure alphas above (max lookback ~21), these carry long lookbacks, so
+# the cross-sectional evaluator that consumes them must score over full history (see
+# cross_sectional_composite_walk_forward). Both are causal (prefix-invariant) and OHLCV-only.
+
+_MOM_LOOKBACK = 252  # ~12 months
+_MOM_SKIP = 21  # ~1 month — the "1" in 12-1, drops recent short-term reversal
+_VOL_WINDOW = 126  # ~6 months of daily returns
+
+
+def momentum_12_1(bars: Sequence[Bar]) -> list[float | None]:
+    """12-1 cross-sectional momentum: CLOSE[t-21]/CLOSE[t-252] - 1 (the 12-month return skipping
+    the most recent month). Defined for i >= 252. Higher = stronger trend."""
+    out: list[float | None] = [None] * len(bars)
+    for i in range(len(bars)):
+        if i < _MOM_LOOKBACK:
+            continue
+        ratio = _safe_div(bars[i - _MOM_SKIP].close, bars[i - _MOM_LOOKBACK].close)
+        if ratio is not None:
+            out[i] = ratio - 1.0
+    return out
+
+
+def low_volatility(bars: Sequence[Bar]) -> list[float | None]:
+    """-1 * stdev(daily returns over the trailing 126 bars). Negated so a *lower*-volatility name
+    ranks *higher*. Defined for i >= 126. Prices only."""
+    rets: list[float | None] = [None] * len(bars)
+    for j in range(1, len(bars)):
+        ratio = _safe_div(bars[j].close, bars[j - 1].close)
+        if ratio is not None:
+            rets[j] = ratio - 1.0
+    out: list[float | None] = [None] * len(bars)
+    for i in range(len(bars)):
+        if i < _VOL_WINDOW:
+            continue
+        window = [r for r in rets[i - _VOL_WINDOW + 1 : i + 1] if r is not None]
+        if len(window) < 2:
+            continue
+        mean = sum(window) / len(window)
+        var = sum((r - mean) ** 2 for r in window) / (len(window) - 1)
+        out[i] = -math.sqrt(var)
+    return out
+
+
+PRICE_FACTORS: dict[str, AlphaSeries] = {
+    "momentum_12_1": momentum_12_1,
+    "low_volatility": low_volatility,
+}

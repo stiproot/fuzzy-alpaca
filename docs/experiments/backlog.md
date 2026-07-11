@@ -26,7 +26,10 @@ tests run first and every kill is cheap.
 | ~~1b~~ | ~~GTJA-survivor alphas on US large caps~~ — ran as [007](007-gtja-survivors-us.md), **refuted** (0/10) | cross-sectional | — | — | evaluator built ✓ | — |
 | ~~2~~ | ~~Vol-risk-premium sleeve (SVXY timed by VIX3M/VIX)~~ — ran as [008](008-vol-risk-premium.md), **refuted** (timing subtracts value) | structural premium | — | — | — | — |
 | 3 | Overnight-only SPY/QQQ (+ weekend / post-earnings variants) | calendar anomaly | 0.0–0.3 | 10–20% | ~zero | already have |
-| 4 | Long-only multi-factor composite (momentum × low-vol/quality × value) | cross-sectional | 0.5–0.7 (beta-heavy) | ~40%* | M–L (EDGAR ingest) | Alpaca + SEC EDGAR, free |
+| ~~4~~ | ~~Long-only multi-factor composite (momentum × low-vol)~~ — ran prices-only as [009](009-multifactor-composite.md), **near-miss / refuted as edge** (0.64 on primary, 0.12 on disjoint universe) | cross-sectional | — | — | evaluator built ✓ | — |
+| 4a | Low-vol-only tilt on a bear-heavy OOS window (010a) — is the *drawdown* benefit itself gate-tradeable? | cross-sectional | 0.4–0.55 (DD-driven) | ~30% | ~zero (built) | Alpaca, free |
+| 4b | 009 universe-dependence symmetry check (010b) — ALT as selection / BASKET as confirmation | diagnostic | — (falsifier) | — | ~zero (built) | Alpaca, free |
+| 4c | Quality/value sleeve via SEC EDGAR (the fundamentals remnant of #4) — genuinely new signal | cross-sectional | 0.4–0.6 | ~35% | M–L (EDGAR ingest) | Alpaca + SEC EDGAR, free |
 | 5 | DeepSeek news-sentiment signal (Alpaca News API) | LLM/text | 0.4–0.8 (decaying) | ~30% | M (news ingest + scorer) | Alpaca News, free; LLM ~$100–400 backfill |
 | 6 | MVRV regime filter on long-only BTC | on-chain | 0.5–0.9, low confidence | plausible, low-N | S | Coin Metrics community, free |
 | 7 | Funding-rate extreme derisk overlay (BTC/ETH) | derivatives positioning | 0.3–0.6 | coin-flip | S | Binance fapi, free |
@@ -73,18 +76,25 @@ prior.** Net-of-cost evidence is bad (the NightShares ETFs liquidated in 2023 tr
 this); ~500 round trips/yr means 1–2 bps of auction slippage per side is 5–10%/yr drag. Expect a
 kill; log it. [Details](research/2026-07-08-event-driven-structural.md) §1.
 
-### 4. Long-only multi-factor composite on liquid large caps
+### ~~4. Long-only multi-factor composite on liquid large caps~~ — prices-only variant ran, near-miss
 
-**Hypothesis.** A monthly-rebalanced long-only tilt — composite rank of 12-1 momentum,
-low-volatility, quality (gross profitability), value (earnings/FCF yield) — over ~300–500 liquid
-names, with the existing vol-target layer, clears the gate on a universe it wasn't tuned on.
-**Why.** Single factors net 0.2–0.4 post-decay; their low mutual correlation is the one robust
-free lunch left in the factor literature; drawdown profile (esp. with low-vol/quality) suits our
-DD ≤ 25% gate. **Build.** SEC EDGAR companyfacts ingest (free, no key; point-in-time via filing
-*acceptance dates* — the lookahead trap is using restated data); low-vol and momentum sleeves need
-prices only, so a prices-only composite can ship first. **Trap.** A long-only tilt can pass on
-beta alone — see harness prerequisite (a). Long-short variants are researched-and-declined
-(momentum L/S: −81% DD post-2006). [Details](research/2026-07-08-equity-factors.md).
+**Ran prices-only as [experiment 009](009-multifactor-composite.md) (2026-07-11): near-miss,
+refuted as a generalizable edge.** The momentum × low-vol composite was the first strategy in 9
+cycles to clear the gate *and* beat both controls on the primary 57-name universe (Sharpe 0.64, DD
+12%, 3/3 folds vs SPY 0.34 / hold-all 0.40) — but Sharpe collapsed to **0.12** on the disjoint
+30-name universe, failing the gate. Fixed a priori params → BASKET and ALT are independent draws;
+0.64→0.12 dispersion means the pass is regime-specific (mega-cap momentum, 2023–24), ≈ beta pooled.
+The composite/rank-blend/monthly-rebalance/slow-signal evaluator
+(`cross_sectional_composite_walk_forward`) and the momentum/low-vol `AlphaSeries` are **built,
+tested, and reusable**. Standing lessons folded in: (a) controls must run through the *same*
+evaluator/warmup/fold path as the candidate (009 caught one that silently gave 0 folds); (b)
+out-of-universe confirmation requires beating controls / clearing the gate, not merely positive
+Sharpe. **Still open (didn't run):** the *fundamentals* half — quality (gross profitability) and
+value (earnings/FCF yield) via SEC EDGAR companyfacts ingest (free, no key; PIT via filing
+acceptance dates, the lookahead trap is restated data). A quality/value sleeve is genuinely new
+signal (not prices), so it does not inherit 009's beta/regime problem by construction — this is the
+live remnant of #4. Long-short variants remain researched-and-declined (momentum L/S: −81% DD
+post-2006). [Details](research/2026-07-08-equity-factors.md).
 
 ### 5. DeepSeek news-sentiment signal (equities)
 

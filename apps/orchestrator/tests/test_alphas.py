@@ -1,6 +1,12 @@
 import math
 
-from orchestrator.application.alphas import GTJA_SURVIVORS, gtja_002
+from orchestrator.application.alphas import (
+    GTJA_SURVIVORS,
+    PRICE_FACTORS,
+    gtja_002,
+    low_volatility,
+    momentum_12_1,
+)
 from orchestrator.domain.strategy import Bar
 
 
@@ -54,3 +60,43 @@ def test_degenerate_bar_yields_none_not_crash() -> None:
     for name, fn in GTJA_SURVIVORS.items():
         series = fn([flat] * 15)
         assert len(series) == 15, name  # undefined days are None, never an exception
+
+
+# --- prices-only slow factors (cycle 9) -------------------------------------------------------
+
+
+def _ramp(closes: list[float]) -> list[Bar]:
+    return [
+        Bar(ts=f"t{i:03d}", open=c, high=c * 1.01, low=c * 0.99, close=c, volume=100.0)
+        for i, c in enumerate(closes)
+    ]
+
+
+def test_price_factors_are_causal_prefix_invariant() -> None:
+    bars = _bars(400)
+    for name, fn in PRICE_FACTORS.items():
+        full = fn(bars)
+        for k in (130, 260, 399):
+            assert fn(bars[:k]) == full[:k], f"{name} not causal at prefix {k}"
+
+
+def test_momentum_warmup_and_known_value() -> None:
+    # steady +0.1%/bar ramp for 300 bars: momentum defined only from i=252
+    closes = [100.0 * 1.001**i for i in range(300)]
+    series = momentum_12_1(_ramp(closes))
+    assert all(v is None for v in series[:252])
+    assert series[252] is not None
+    # 12-1 return at i=252 == close[231]/close[0] - 1 == 1.001**231 - 1
+    assert math.isclose(series[252], 1.001**231 - 1.0, rel_tol=1e-9)
+
+
+def test_low_vol_warmup_and_orders_by_volatility() -> None:
+    n = 200
+    calm = low_volatility(_ramp([100.0 * 1.0005**i for i in range(n)]))
+    # a jagged series: same drift, big alternating wiggles
+    jag = low_volatility(
+        _ramp([100.0 * 1.0005**i * (1.10 if i % 2 else 0.90) for i in range(n)])
+    )
+    assert all(v is None for v in calm[:126]) and calm[126] is not None
+    # low_volatility is negated stdev: the calmer series scores higher (less negative)
+    assert calm[199] > jag[199]

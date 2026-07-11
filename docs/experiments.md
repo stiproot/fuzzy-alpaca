@@ -33,18 +33,23 @@ construction.
 | [006](experiments/006-vix-regime-overlay.md) | 2026-07-08 | Does a macro risk-regime overlay lift the basket over the gate? | **Refuted** — risk-off filters amputate mean-reversion's profit engine (0.43 → 0.06/0.33); new SPY control shows the basket is only ~0.02 over beta on Sharpe |
 | [007](experiments/007-gtja-survivors-us.md) | 2026-07-08 | Do vibe-trading's surviving GTJA alphas work cross-sectionally on US large caps? | **Refuted** — 0/10 trials; costs kill raw turnover, best smoothed variant (0.44) < hold-all control (0.60), which itself gate-passes: absolute Sharpe passes beta in bull windows |
 | [008](experiments/008-vol-risk-premium.md) | 2026-07-08 | Does term-structure-timed short-vol (SVXY) clear the gate? | **Refuted** — 0/3; day-lagged timing sells crash bottoms and re-buys after rebounds: timed Sharpe ≈ 0 / DD 57–72% vs unfiltered +37% / 0.23 — the signal subtracts value |
+| [009](experiments/009-multifactor-composite.md) | 2026-07-11 | Does a prices-only long-only multi-factor composite (momentum × low-vol) clear the gate *and* beat both controls? | **Near-miss / refuted as edge** — first strategy in 9 cycles to clear the gate + both controls on the primary universe (Sharpe 0.64, DD 12%, 3/3 folds vs SPY 0.34 / hold-all 0.40), but collapses to Sharpe 0.12 on the disjoint universe: the pass is regime-specific (mega-cap momentum), pooled ≈ beta. Only replicated feature: halved drawdown (low-vol) — risk reduction, not return |
 
 ## Where we stand
 
-Across eight cycles, 300+ configs and baskets on crypto + equities: **price/vol/volume TA is
+Across nine cycles, 300+ configs and baskets on crypto + equities: **price/vol/volume TA is
 exhausted as an edge source**, macro risk-off overlays on a dip-buyer are refuted (006), external
-claimed winners failed to transfer as US PnL (007, 0/10), and daily-lagged term-structure timing
-of vol ETPs *subtracts* value (008 — sells crash bottoms, re-buys after rebounds). The strongest
-sub-threshold result remains the bollinger basket (0.43, DD ~7%, 100% +folds) — but the cycle 6–8
-**controls reframed everything**: SPY buy-and-hold scores ~0.4, hold-all equal-weight of the
-57-name universe scores **0.60 and passes the gate outright**, and unfiltered SVXY beats its own
-timed version. Standing decision rules: long-only equity candidates must **beat SPY and hold-all
-on identical folds**; timing overlays must **beat the untimed instrument on Sharpe and drawdown**.
-The gate + controls have refused every strategy, correctly. Next up
-([backlog](experiments/backlog.md)): the long-only multi-factor composite (momentum × low-vol,
-prices-only first) through cycle 7's cross-sectional evaluator, judged against the hold-all bar.
+claimed winners failed to transfer as US PnL (007, 0/10), daily-lagged term-structure timing of vol
+ETPs *subtracts* value (008), and the prices-only multi-factor composite (009) — the first strategy
+to clear the gate *and* beat both controls on the primary universe (Sharpe 0.64, DD 12%) — **failed
+to generalize**, collapsing to 0.12 on a disjoint universe: a regime-specific mega-cap-momentum
+tilt, ≈ beta when pooled. Standing decision rules: long-only equity candidates must **beat SPY and
+hold-all on identical folds** — computed through the *same* evaluator/warmup/fold path (009 caught a
+control that silently degenerated to 0 folds otherwise) — **and hold up on a universe they weren't
+selected on** (positive-sign is not confirmation; require gate/control-beat out-of-universe);
+timing overlays must **beat the untimed instrument on Sharpe and drawdown**. The gate + controls
+have refused every strategy, correctly. The one *replicated* finding worth carrying forward: the
+mom × low-vol blend **halves drawdown vs beta** on both universes — risk reduction, not return.
+Next up ([backlog](experiments/backlog.md)): test whether low-vol's drawdown benefit is itself
+tradeable on a bear-heavy out-of-sample window (010a), and confirm the 009 universe-dependence is
+symmetric (010b) before moving to the fundamentals-gated factors or the DeepSeek news sleeve.

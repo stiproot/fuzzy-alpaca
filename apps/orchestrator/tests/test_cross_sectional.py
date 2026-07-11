@@ -1,6 +1,11 @@
 import math
 
-from orchestrator.application.cross_sectional import _smoothed, cross_sectional_walk_forward
+from orchestrator.application.cross_sectional import (
+    _fractional_ranks,
+    _smoothed,
+    cross_sectional_composite_walk_forward,
+    cross_sectional_walk_forward,
+)
 from orchestrator.domain.backtest import BacktestConfig
 from orchestrator.domain.strategy import Bar
 
@@ -96,3 +101,95 @@ def test_all_none_scores_hold_cash() -> None:
     uni = _universe({"A": 0.002, "B": -0.002})
     r = cross_sectional_walk_forward("n", uni, none_alpha, CFG, folds=1)
     assert r.oos_return == 0.0 and r.oos_trades == 0
+
+
+# --- composite evaluator (cycle 9) ------------------------------------------------------------
+
+
+def test_fractional_ranks_span_zero_to_one_and_tiebreak() -> None:
+    r = _fractional_ranks({"A": 3.0, "B": 1.0, "C": 2.0})
+    assert (r["B"], r["C"], r["A"]) == (0.0, 0.5, 1.0)
+    # all-equal → deterministic tie-break by symbol, still spans 0..1
+    eq = _fractional_ranks({"B": 1.0, "A": 1.0, "C": 1.0})
+    assert eq == {"A": 0.0, "B": 0.5, "C": 1.0}
+    assert _fractional_ranks({"solo": 9.0}) == {"solo": 0.5}
+
+
+def _fast_alpha(value_by_volume: dict[float, float]):
+    """A defined-from-bar-0 alpha keyed on each name's constant volume (so no warmup masks the
+    composite mechanics under test)."""
+
+    def fn(bars):
+        return [value_by_volume[bars[0].volume]] * len(bars)
+
+    return fn
+
+
+def _tagged_universe(trends_and_vol: dict[str, tuple[float, float]], n: int = 80):
+    return {
+        sym: [
+            Bar(ts=f"t{i:03d}", open=c, high=c * 1.01, low=c * 0.99, close=c, volume=vol)
+            for i, c in enumerate([100.0 * (1.0 + g) ** i for i in range(n)])
+        ]
+        for sym, (g, vol) in trends_and_vol.items()
+    }
+
+
+def test_composite_hold_all_tracks_universe() -> None:
+    uni = _universe({"UP": 0.002, "FLAT": 0.0})
+    r = cross_sectional_composite_walk_forward(
+        "ctl", uni, [_fast_alpha({100.0: 0.0})], CFG, folds=2,
+        top_frac=1.0, cost_per_side=0.0, rebalance_every=1,
+    )
+    assert r.oos_return > 0 and r.folds == 2 and r.positive_folds == 2
+
+
+def test_composite_blend_prefers_name_good_in_both_factors() -> None:
+    # A: best on both factors; B: good on one only; C: worst on both. Volumes tag the names.
+    uni = _tagged_universe({"A": (0.004, 101.0), "B": (0.001, 102.0), "C": (-0.004, 103.0)})
+    fa = _fast_alpha({101.0: 3.0, 102.0: 2.0, 103.0: 1.0})  # ranks A>B>C
+    fb = _fast_alpha({101.0: 3.0, 102.0: 1.0, 103.0: 2.0})  # ranks A>C>B
+    top = cross_sectional_composite_walk_forward(
+        "blend", uni, [fa, fb], CFG, folds=1, top_frac=0.34,
+        cost_per_side=0.0, rebalance_every=1,
+    )
+    all_ = cross_sectional_composite_walk_forward(
+        "all", uni, [fa, fb], CFG, folds=1, top_frac=1.0,
+        cost_per_side=0.0, rebalance_every=1,
+    )
+    # composite favours A (best in both) → picking top ~1 name beats holding all three
+    assert top.oos_return > all_.oos_return
+
+
+def test_monthly_rebalance_trades_less_than_daily() -> None:
+    # scores that flip which name is best each bar → daily rebalance churns, monthly does not
+    uni = _tagged_universe({"A": (0.001, 101.0), "B": (0.0009, 102.0)}, n=80)
+
+    def flipper(bars):
+        # winner alternates by parity: A on even bars, B on odd bars
+        is_a = bars[0].volume == 101.0
+        return [1.0 if (i % 2 == 0) == is_a else 0.0 for i in range(len(bars))]
+
+    daily = cross_sectional_composite_walk_forward(
+        "d", uni, [flipper], CFG, folds=1, top_frac=0.5,
+        cost_per_side=0.0, rebalance_every=1,
+    )
+    monthly = cross_sectional_composite_walk_forward(
+        "m", uni, [flipper], CFG, folds=1, top_frac=0.5,
+        cost_per_side=0.0, rebalance_every=20,
+    )
+    assert daily.oos_trades > monthly.oos_trades
+
+
+def test_composite_skips_pure_warmup_fold() -> None:
+    # momentum-like alpha: None until index 40, defined after. With small folds, fold 0 is warmup.
+    def slow(bars):
+        return [None if i < 40 else 1.0 for i in range(len(bars))]
+
+    uni = _universe({"A": 0.001, "B": 0.0}, n=80)
+    r = cross_sectional_composite_walk_forward(
+        "w", uni, [slow], CFG, folds=4, top_frac=1.0,
+        cost_per_side=0.0, rebalance_every=1,
+    )
+    # 4 folds of 20 bars each; the first two are entirely within warmup → dropped
+    assert r.folds < 4 and r.folds >= 1
