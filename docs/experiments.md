@@ -37,10 +37,11 @@ construction.
 | [010](experiments/010-composite-universe-symmetry.md) | 2026-07-11 | Is 009's out-of-universe collapse symmetric (regime artifact) — and are any sleeves universe-stable? | **Confirmed — prices-only large-cap tilts CLOSED.** On defensive ALT, composite (0.12), momentum (0.07), low-vol (0.07) all **lose to ALT's own hold-all (0.39)** — selection subtracts value off-universe; low-vol's DD benefit is universe-specific too. **Headline: found a 6-cycle data bug** — equity backtests use split-*unadjusted* prices (AVGO −89.9% on its 2024-07-15 split; `get_bars` can't request adjustment), so 004–010 factor magnitudes are provisional pending the fix |
 | [011](experiments/011-split-adjustment-revalidation.md) | 2026-07-11 | With split-*adjusted* prices, does the 009 BASKET edge survive and does the 010 cross-universe verdict hold? | **Fix shipped; 010 verdict holds.** Default `adjustment=all` end-to-end + smoke guard (AVGO −89.9%→24.2%). Prong 1 **falsified** — the BASKET composite *grew* to 0.83 (contamination was *suppressing* it, not inflating). Prong 2 **confirmed** — still fails on ALT (0.27, loses to ALT hold-all 0.64); prices-only large-cap tilts stay closed as a robust edge. **New:** equal-weight hold-all now passes the gate on *both* universes (0.59 / 0.64) — diversified beta is the one generalizable result, but it's beta not alpha |
 | [012](experiments/012-edgar-quality-value.md) | 2026-07-11 | Does a non-price fundamentals tilt (quality × value, SEC EDGAR, PIT) clear the gate, beat both controls, and generalize across universes? | **Refuted.** quality×value blocks on BASKET (0.27, below SPY) and passes on ALT (0.52) but loses to ALT hold-all (0.74) — no edge, no generalization. Clean **inversion** vs prices-only momentum (weak on growth BASKET, stronger on defensive ALT) proves tilt performance is pure universe-style, not alpha. **hold-all beats every tilt — price and fundamental — on both universes.** Non-price signal built & reusable (EDGAR PIT ingest + scorer) |
+| [013](experiments/013-deepseek-news-sentiment.md) | 2026-07-11 | Does DeepSeek news sentiment predict next-day returns at all (post-cutoff)? | **Refuted at the plausibility stage** — a cheap pre-build spike (595 post-cutoff headline/return pairs) showed no separation: bullish bucket mean next-day return +0.000%, (+1)−(−1) spread +0.18% at t≈0.77 (noise). Skipped the full gateway-news + pipeline build. DeepSeek cutoff (Apr 2024) leaves only a ~9-month gate-able window anyway. Spike-before-build is now a standing rule |
 
 ## Where we stand
 
-Across twelve cycles, 300+ configs and baskets on crypto + equities: **price/vol/volume TA is
+Across thirteen cycles, 300+ configs and baskets on crypto + equities: **price/vol/volume TA is
 exhausted as an edge source**, macro risk-off overlays on a dip-buyer are refuted (006), external
 claimed winners failed to transfer as US PnL (007, 0/10), daily-lagged term-structure timing of vol
 ETPs *subtracts* value (008), and the prices-only multi-factor composite (009→010) is now **closed**:
@@ -67,9 +68,15 @@ relatively better on the defensive ALT, and **diversified equal-weight hold-all 
 both universes** (0.59–0.69 BASKET, 0.64–0.74 ALT). The edge, if any, is not in *which large caps to
 weight*.
 
-**The one thing that generalizes is beta.** Equal-weight hold-all is the most robust result in 12
+**Equity alpha is now exhausted across three independent signal families** — prices (009–011),
+fundamentals (012), and LLM-news (013, killed by a cheap pre-build spike showing no next-day
+separation, t≈0.77). All three are beaten by diversified hold-all beta.
+
+**The one thing that generalizes is beta.** Equal-weight hold-all is the most robust result in 13
 cycles — a legitimate *baseline to run* (with vol-targeting) for a live multi-day session, provided
-it is never presented as edge. Next up ([backlog](experiments/backlog.md)): the **DeepSeek
-news-sentiment sleeve** (backlog #5 — a different, event-driven, LLM-asymmetric signal, the one
-remaining non-exhausted equity idea) or a **pivot to crypto non-price signals** (MVRV #6, funding
-#7). If neither finds an edge, ship the hold-all beta baseline honestly labelled.
+it is never presented as edge. Next up ([backlog](experiments/backlog.md)): **pivot to crypto
+non-price signals** (MVRV regime #6, funding-rate derisk #7 — different market, peer-reviewed
+multi-cycle evidence, no split/cutoff issues, but low-N so any pass is low-confidence), **or ship
+the hold-all beta baseline** honestly labelled. New standing rule (013): **spike-before-build** —
+gate any expensive signal integration behind a cheap "does the raw signal separate returns at all?"
+check.
