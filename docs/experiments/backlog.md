@@ -27,9 +27,10 @@ tests run first and every kill is cheap.
 | ~~2~~ | ~~Vol-risk-premium sleeve (SVXY timed by VIX3M/VIX)~~ — ran as [008](008-vol-risk-premium.md), **refuted** (timing subtracts value) | structural premium | — | — | — | — |
 | 3 | Overnight-only SPY/QQQ (+ weekend / post-earnings variants) | calendar anomaly | 0.0–0.3 | 10–20% | ~zero | already have |
 | ~~4~~ | ~~Long-only multi-factor composite (momentum × low-vol)~~ — ran prices-only as [009](009-multifactor-composite.md), **near-miss / refuted as edge** (0.64 on primary, 0.12 on disjoint universe) | cross-sectional | — | — | evaluator built ✓ | — |
-| 4a | Low-vol-only tilt on a bear-heavy OOS window (010a) — is the *drawdown* benefit itself gate-tradeable? | cross-sectional | 0.4–0.55 (DD-driven) | ~30% | ~zero (built) | Alpaca, free |
-| 4b | 009 universe-dependence symmetry check (010b) — ALT as selection / BASKET as confirmation | diagnostic | — (falsifier) | — | ~zero (built) | Alpaca, free |
-| 4c | Quality/value sleeve via SEC EDGAR (the fundamentals remnant of #4) — genuinely new signal | cross-sectional | 0.4–0.6 | ~35% | M–L (EDGAR ingest) | Alpaca + SEC EDGAR, free |
+| **0** | **Fix split-adjustment data bug + re-validate 009/010 (cycle 011)** — BLOCKS all equity work | harness | — | — | S–M (gateway + client) | Alpaca, free |
+| ~~4a~~ | ~~Low-vol-only on a bear-heavy OOS window~~ — **not runnable**: data floor is 2020-07-27 (no COVID), every window is net-bull; and 010 showed low-vol's DD benefit is universe-specific anyway | — | — | — | — | — |
+| ~~4b~~ | ~~009 universe-dependence symmetry check~~ — ran as [010](010-composite-universe-symmetry.md), **confirmed** (tilts subtract value off-universe → prices-only large-cap tilts closed) | — | — | — | — | — |
+| 4c | Quality/value sleeve via SEC EDGAR (the fundamentals remnant of #4) — genuinely new signal, *after* cycle 011 | cross-sectional | 0.4–0.6 | ~35% | M–L (EDGAR ingest) | Alpaca + SEC EDGAR, free |
 | 5 | DeepSeek news-sentiment signal (Alpaca News API) | LLM/text | 0.4–0.8 (decaying) | ~30% | M (news ingest + scorer) | Alpaca News, free; LLM ~$100–400 backfill |
 | 6 | MVRV regime filter on long-only BTC | on-chain | 0.5–0.9, low confidence | plausible, low-N | S | Coin Metrics community, free |
 | 7 | Funding-rate extreme derisk overlay (BTC/ETH) | derivatives positioning | 0.3–0.6 | coin-flip | S | Binance fapi, free |
@@ -37,6 +38,19 @@ tests run first and every kill is cheap.
 | 9 | Stablecoin supply-growth regime filter | flow | 0.3–0.5 | likely fail | S | DefiLlama, free |
 
 \* odds of a *meaningful* pass — see the beta caveat in "Harness prerequisites".
+
+### 0. Fix split-adjustment data bug + re-validate (cycle 011) — BLOCKS equity work
+
+**Discovered in [experiment 010](010-composite-universe-symmetry.md).** The gateway serves
+split-**unadjusted** (raw) prices and `GatewayClient.get_bars` doesn't expose Alpaca's `adjustment`
+parameter, so every equity backtest since cycle 004 ran on raw prices. In-window splits (AVGO 10:1
+Jul-2024, NVDA 10:1 Jun-2024 — *in the BASKET* — TSLA 3:1 Aug-2022) inject fake −66% to −90% one-day
+"returns" that corrupt momentum (split name looks crashed) and low-vol (fake vol spike). **Build.**
+Thread `adjustment` (default `all` = split+dividend) through the gateway bars route and the client;
+add a smoke assertion that no in-universe name shows a > ~40% single-day move without a real event.
+**Then re-validate:** re-run 009 and 010 on adjusted prices and record whether the BASKET composite
+edge survives (prior: it shrinks — part of the 0.64 was NVDA's post-split momentum artifact — but
+the cross-universe verdict from 010 holds). No new-signal cycle should run on dirty equity data.
 
 ### ~~1. VIX term-structure regime overlay on the existing basket~~ — refuted
 

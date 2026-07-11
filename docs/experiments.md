@@ -34,22 +34,27 @@ construction.
 | [007](experiments/007-gtja-survivors-us.md) | 2026-07-08 | Do vibe-trading's surviving GTJA alphas work cross-sectionally on US large caps? | **Refuted** — 0/10 trials; costs kill raw turnover, best smoothed variant (0.44) < hold-all control (0.60), which itself gate-passes: absolute Sharpe passes beta in bull windows |
 | [008](experiments/008-vol-risk-premium.md) | 2026-07-08 | Does term-structure-timed short-vol (SVXY) clear the gate? | **Refuted** — 0/3; day-lagged timing sells crash bottoms and re-buys after rebounds: timed Sharpe ≈ 0 / DD 57–72% vs unfiltered +37% / 0.23 — the signal subtracts value |
 | [009](experiments/009-multifactor-composite.md) | 2026-07-11 | Does a prices-only long-only multi-factor composite (momentum × low-vol) clear the gate *and* beat both controls? | **Near-miss / refuted as edge** — first strategy in 9 cycles to clear the gate + both controls on the primary universe (Sharpe 0.64, DD 12%, 3/3 folds vs SPY 0.34 / hold-all 0.40), but collapses to Sharpe 0.12 on the disjoint universe: the pass is regime-specific (mega-cap momentum), pooled ≈ beta. Only replicated feature: halved drawdown (low-vol) — risk reduction, not return |
+| [010](experiments/010-composite-universe-symmetry.md) | 2026-07-11 | Is 009's out-of-universe collapse symmetric (regime artifact) — and are any sleeves universe-stable? | **Confirmed — prices-only large-cap tilts CLOSED.** On defensive ALT, composite (0.12), momentum (0.07), low-vol (0.07) all **lose to ALT's own hold-all (0.39)** — selection subtracts value off-universe; low-vol's DD benefit is universe-specific too. **Headline: found a 6-cycle data bug** — equity backtests use split-*unadjusted* prices (AVGO −89.9% on its 2024-07-15 split; `get_bars` can't request adjustment), so 004–010 factor magnitudes are provisional pending the fix |
 
 ## Where we stand
 
-Across nine cycles, 300+ configs and baskets on crypto + equities: **price/vol/volume TA is
+Across ten cycles, 300+ configs and baskets on crypto + equities: **price/vol/volume TA is
 exhausted as an edge source**, macro risk-off overlays on a dip-buyer are refuted (006), external
 claimed winners failed to transfer as US PnL (007, 0/10), daily-lagged term-structure timing of vol
-ETPs *subtracts* value (008), and the prices-only multi-factor composite (009) — the first strategy
-to clear the gate *and* beat both controls on the primary universe (Sharpe 0.64, DD 12%) — **failed
-to generalize**, collapsing to 0.12 on a disjoint universe: a regime-specific mega-cap-momentum
-tilt, ≈ beta when pooled. Standing decision rules: long-only equity candidates must **beat SPY and
-hold-all on identical folds** — computed through the *same* evaluator/warmup/fold path (009 caught a
-control that silently degenerated to 0 folds otherwise) — **and hold up on a universe they weren't
-selected on** (positive-sign is not confirmation; require gate/control-beat out-of-universe);
-timing overlays must **beat the untimed instrument on Sharpe and drawdown**. The gate + controls
-have refused every strategy, correctly. The one *replicated* finding worth carrying forward: the
-mom × low-vol blend **halves drawdown vs beta** on both universes — risk reduction, not return.
-Next up ([backlog](experiments/backlog.md)): test whether low-vol's drawdown benefit is itself
-tradeable on a bear-heavy out-of-sample window (010a), and confirm the 009 universe-dependence is
-symmetric (010b) before moving to the fundamentals-gated factors or the DeepSeek news sleeve.
+ETPs *subtracts* value (008), and the prices-only multi-factor composite (009→010) is now **closed**:
+its BASKET pass (0.64) was a regime artifact, and on a defensive universe every tilt (composite,
+momentum, low-vol) **loses to that universe's own hold-all** — prices-only long-only large-cap
+selection subtracts value off-universe. Standing decision rules: long-only equity candidates must
+**beat SPY and hold-all on identical folds** — through the *same* evaluator/warmup/fold path (009
+caught a control that silently degenerated to 0 folds; 010's degenerate control caught a data bug) —
+**and hold up on a universe they weren't selected on**; timing overlays must **beat the untimed
+instrument on Sharpe and drawdown**. The gate + controls have refused every strategy, correctly.
+
+**Open data-integrity item (blocks equity work):** cycle 010's controls exposed that all equity
+backtests (004–010) run on **split-unadjusted prices** — `GatewayClient.get_bars` can't request
+Alpaca's `adjustment`, so in-window splits (AVGO/NVDA 10:1, TSLA 3:1) inject fake −66% to −90%
+one-day moves that corrupt momentum/low-vol. All equity factor *magnitudes* are provisional until
+this is fixed. Next up ([backlog](experiments/backlog.md)): **cycle 011 — fix split adjustment and
+re-validate 009/010 on clean data**, then move to genuinely-new signal (fundamentals-gated
+quality/value via EDGAR, or the DeepSeek news sleeve) — not prices-only, so not subject to the
+beta/regime dead-end 010 closed.
