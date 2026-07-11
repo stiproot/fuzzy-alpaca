@@ -127,37 +127,42 @@ def _fractional_ranks(values: Mapping[str, float]) -> dict[str, float]:
 
 
 def _composite_scores(
-    symbol_bars: Mapping[str, Sequence[Bar]],
-    alphas: Sequence[AlphaSeries],
+    symbols: Sequence[str],
+    factor_series: Sequence[Mapping[str, Sequence[float | None]]],
     weights: Sequence[float],
     length: int,
 ) -> dict[str, list[float | None]]:
-    """Blend ≥1 causal factors into one per-name score series by cross-sectional fractional rank.
-    Factors are computed over each symbol's FULL history (so long lookbacks warm up), then, for
-    each day, each factor is ranked across the names that have a value for *every* factor; the
-    composite is the weighted mean of those ranks. A name with any undefined factor that day is
-    None (drops out). `length` is the common aligned length."""
-    symbols = sorted(symbol_bars)
-    n_alphas = len(alphas)
-    per_factor = [[fn(symbol_bars[s]) for s in symbols] for fn in alphas]
+    """Blend ≥1 pre-computed per-name factor series into one score series by cross-sectional
+    fractional rank. Each `factor_series[a]` maps symbol → a causal daily value series (from a
+    prices-only alpha, or from fundamentals). For each day, each factor is ranked across the names
+    that have a value for *every* factor; the composite is the weighted mean of those ranks. A name
+    with any undefined factor that day is None (drops out). `length` = common aligned length."""
+    n = len(factor_series)
     wsum = sum(weights)
     out: dict[str, list[float | None]] = {s: [None] * length for s in symbols}
     for i in range(length):
-        # (symbol, index) pairs with every factor defined at day i
+        # a symbol is eligible at day i iff every factor has a non-None value there
         eligible = [
-            (s, si)
-            for si, s in enumerate(symbols)
-            if all(per_factor[a][si][i] is not None for a in range(n_alphas))
+            s
+            for s in symbols
+            if all(_at(factor_series[a].get(s), i) is not None for a in range(n))
         ]
         if not eligible:
             continue
         ranks = [
-            _fractional_ranks({s: per_factor[a][si][i] for s, si in eligible})  # type: ignore[misc]
-            for a in range(n_alphas)
+            _fractional_ranks({s: _at(factor_series[a][s], i) for s in eligible})  # type: ignore[misc]
+            for a in range(n)
         ]
-        for s, _si in eligible:
-            out[s][i] = sum(weights[a] * ranks[a][s] for a in range(n_alphas)) / wsum
+        for s in eligible:
+            out[s][i] = sum(weights[a] * ranks[a][s] for a in range(n)) / wsum
     return out
+
+
+def _at(series: Sequence[float | None] | None, i: int) -> float | None:
+    """Value at index i, or None if the series is missing or too short (ragged fundamentals)."""
+    if series is None or i >= len(series):
+        return None
+    return series[i]
 
 
 def cross_sectional_composite_walk_forward(
@@ -170,8 +175,10 @@ def cross_sectional_composite_walk_forward(
     cost_per_side: float = 0.0010,
     rebalance_every: int = 21,
     weights: Sequence[float] | None = None,
+    precomputed: Sequence[Mapping[str, Sequence[float | None]]] | None = None,
 ) -> WalkForwardResult:
-    """Long-only multi-factor tilt — cycle-9 experiment (see docs/experiments/009-*).
+    """Long-only multi-factor tilt — cycle-9 experiment (see docs/experiments/009-*), extended in
+    cycle-12 to blend fundamentals (see docs/experiments/012-*).
 
     Differs from `cross_sectional_walk_forward` in three ways, each forced by a slow factor tilt:
     (1) blends several factors by cross-sectional fractional rank (`_composite_scores`) instead of
@@ -180,12 +187,20 @@ def cross_sectional_composite_walk_forward(
     score series, so a 252-bar-lookback factor is warmed by prior-fold prices (no lookahead: score
     at t uses only prices ≤ t, and no parameters are tuned across folds). A fold with no valid
     book-day (pure warmup) is skipped and not counted. `top_frac=1.0` is the hold-all control.
-    Bars must be time-aligned across symbols. Pure."""
+
+    Factors come from `alphas` (each computed per symbol from its bars) and/or `precomputed` (each a
+    symbol → causal daily series, e.g. PIT fundamentals). Bars must be time-aligned across symbols.
+    Pure."""
     symbols = sorted(symbol_bars)
-    if weights is None:
-        weights = [1.0] * len(alphas)
     length = min(len(symbol_bars[s]) for s in symbols)
-    composite = _composite_scores(symbol_bars, alphas, weights, length)
+    factor_series: list[Mapping[str, Sequence[float | None]]] = [
+        {s: fn(symbol_bars[s]) for s in symbols} for fn in alphas
+    ]
+    if precomputed is not None:
+        factor_series.extend(precomputed)
+    if weights is None:
+        weights = [1.0] * len(factor_series)
+    composite = _composite_scores(symbols, factor_series, weights, length)
     closes = {s: [b.close for b in symbol_bars[s]] for s in symbols}
 
     size = length // folds

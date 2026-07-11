@@ -30,7 +30,7 @@ tests run first and every kill is cheap.
 | ~~0~~ | ~~Fix split-adjustment data bug + re-validate~~ — ran as [011](011-split-adjustment-revalidation.md), **fixed** (default `adjustment=all` + smoke guard); 010's verdict held on clean data, equity magnitudes now trustworthy | — | — | — | — | — |
 | ~~4a~~ | ~~Low-vol-only on a bear-heavy OOS window~~ — **not runnable**: data floor is 2020-07-27 (no COVID), every window is net-bull; and 010 showed low-vol's DD benefit is universe-specific anyway | — | — | — | — | — |
 | ~~4b~~ | ~~009 universe-dependence symmetry check~~ — ran as [010](010-composite-universe-symmetry.md), **confirmed** (tilts subtract value off-universe → prices-only large-cap tilts closed) | — | — | — | — | — |
-| 4c | Quality/value sleeve via SEC EDGAR (the fundamentals remnant of #4) — genuinely new signal, *after* cycle 011 | cross-sectional | 0.4–0.6 | ~35% | M–L (EDGAR ingest) | Alpaca + SEC EDGAR, free |
+| ~~4c~~ | ~~Quality/value sleeve via SEC EDGAR~~ — ran as [012](012-edgar-quality-value.md), **refuted** (blocks on BASKET 0.27, passes ALT 0.52 but loses to hold-all 0.74; ~beta, no generalization) | — | — | ingest built ✓ | — |
 | 5 | DeepSeek news-sentiment signal (Alpaca News API) | LLM/text | 0.4–0.8 (decaying) | ~30% | M (news ingest + scorer) | Alpaca News, free; LLM ~$100–400 backfill |
 | 6 | MVRV regime filter on long-only BTC | on-chain | 0.5–0.9, low confidence | plausible, low-N | S | Coin Metrics community, free |
 | 7 | Funding-rate extreme derisk overlay (BTC/ETH) | derivatives positioning | 0.3–0.6 | coin-flip | S | Binance fapi, free |
