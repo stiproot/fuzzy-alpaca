@@ -29,7 +29,10 @@ export class MarketDataService extends Effect.Service<MarketDataService>()("Mark
           start: query.start,
           end: query.end,
           limit: query.limit ?? 100,
-          adjustment: query.adjustment,
+          // Default to split+dividend adjusted. Raw bars corrupt equity factor math across
+          // splits (a 10:1 split reads as a -90% day); the equity adapter forwards this, the
+          // crypto adapter ignores it. Callers may override via ?adjustment=. See exp 011.
+          adjustment: query.adjustment ?? "all",
           pageToken: query.pageToken,
         }),
 

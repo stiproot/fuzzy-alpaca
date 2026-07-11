@@ -20,6 +20,7 @@ from returns.pipeline import is_successful
 
 from orchestrator.application.alphas import AlphaSeries, low_volatility, momentum_12_1
 from orchestrator.application.cross_sectional import cross_sectional_composite_walk_forward
+from orchestrator.application.data_quality import split_artifacts
 from orchestrator.application.gate import evaluate
 from orchestrator.domain.backtest import BacktestConfig, WalkForwardResult, periods_per_year
 from orchestrator.domain.gate import GateCriteria
@@ -104,6 +105,13 @@ async def main() -> None:
         f"({sample[0].ts[:10]} → {sample[-1].ts[:10]}). Monthly rebalance ({REBALANCE}b), "
         f"top {TOP_FRAC:.0%}. Decision: {DECISION_STRATEGY} @ {DECISION_COST * 1e4:.0f} bps/side.\n"
     )
+    artifacts = split_artifacts(aligned)
+    if artifacts:
+        print("  ⚠ SPLIT-CONTAMINATION: prices look UNADJUSTED (see exp 011) — results invalid:")
+        for sym, move, when in artifacts[:5]:
+            print(f"      {sym}: {move * 100:.0f}% one-day move on {when[:10]}")
+        return
+    print("  ✓ data clean: no unexplained >40% one-day move (split-adjusted).\n")
 
     # Both controls go through the SAME evaluator/warmup/fold structure as the candidates, so the
     # comparison is on identical folds. SPY = a single-name "hold-all" (momentum only gates *when*

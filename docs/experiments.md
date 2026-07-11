@@ -35,10 +35,11 @@ construction.
 | [008](experiments/008-vol-risk-premium.md) | 2026-07-08 | Does term-structure-timed short-vol (SVXY) clear the gate? | **Refuted** — 0/3; day-lagged timing sells crash bottoms and re-buys after rebounds: timed Sharpe ≈ 0 / DD 57–72% vs unfiltered +37% / 0.23 — the signal subtracts value |
 | [009](experiments/009-multifactor-composite.md) | 2026-07-11 | Does a prices-only long-only multi-factor composite (momentum × low-vol) clear the gate *and* beat both controls? | **Near-miss / refuted as edge** — first strategy in 9 cycles to clear the gate + both controls on the primary universe (Sharpe 0.64, DD 12%, 3/3 folds vs SPY 0.34 / hold-all 0.40), but collapses to Sharpe 0.12 on the disjoint universe: the pass is regime-specific (mega-cap momentum), pooled ≈ beta. Only replicated feature: halved drawdown (low-vol) — risk reduction, not return |
 | [010](experiments/010-composite-universe-symmetry.md) | 2026-07-11 | Is 009's out-of-universe collapse symmetric (regime artifact) — and are any sleeves universe-stable? | **Confirmed — prices-only large-cap tilts CLOSED.** On defensive ALT, composite (0.12), momentum (0.07), low-vol (0.07) all **lose to ALT's own hold-all (0.39)** — selection subtracts value off-universe; low-vol's DD benefit is universe-specific too. **Headline: found a 6-cycle data bug** — equity backtests use split-*unadjusted* prices (AVGO −89.9% on its 2024-07-15 split; `get_bars` can't request adjustment), so 004–010 factor magnitudes are provisional pending the fix |
+| [011](experiments/011-split-adjustment-revalidation.md) | 2026-07-11 | With split-*adjusted* prices, does the 009 BASKET edge survive and does the 010 cross-universe verdict hold? | **Fix shipped; 010 verdict holds.** Default `adjustment=all` end-to-end + smoke guard (AVGO −89.9%→24.2%). Prong 1 **falsified** — the BASKET composite *grew* to 0.83 (contamination was *suppressing* it, not inflating). Prong 2 **confirmed** — still fails on ALT (0.27, loses to ALT hold-all 0.64); prices-only large-cap tilts stay closed as a robust edge. **New:** equal-weight hold-all now passes the gate on *both* universes (0.59 / 0.64) — diversified beta is the one generalizable result, but it's beta not alpha |
 
 ## Where we stand
 
-Across ten cycles, 300+ configs and baskets on crypto + equities: **price/vol/volume TA is
+Across eleven cycles, 300+ configs and baskets on crypto + equities: **price/vol/volume TA is
 exhausted as an edge source**, macro risk-off overlays on a dip-buyer are refuted (006), external
 claimed winners failed to transfer as US PnL (007, 0/10), daily-lagged term-structure timing of vol
 ETPs *subtracts* value (008), and the prices-only multi-factor composite (009→010) is now **closed**:
@@ -50,11 +51,19 @@ caught a control that silently degenerated to 0 folds; 010's degenerate control 
 **and hold up on a universe they weren't selected on**; timing overlays must **beat the untimed
 instrument on Sharpe and drawdown**. The gate + controls have refused every strategy, correctly.
 
-**Open data-integrity item (blocks equity work):** cycle 010's controls exposed that all equity
-backtests (004–010) run on **split-unadjusted prices** — `GatewayClient.get_bars` can't request
-Alpaca's `adjustment`, so in-window splits (AVGO/NVDA 10:1, TSLA 3:1) inject fake −66% to −90%
-one-day moves that corrupt momentum/low-vol. All equity factor *magnitudes* are provisional until
-this is fixed. Next up ([backlog](experiments/backlog.md)): **cycle 011 — fix split adjustment and
-re-validate 009/010 on clean data**, then move to genuinely-new signal (fundamentals-gated
-quality/value via EDGAR, or the DeepSeek news sleeve) — not prices-only, so not subject to the
-beta/regime dead-end 010 closed.
+**Data integrity — FIXED (011).** The split-unadjusted-prices bug 010 exposed is fixed: bars now
+default to `adjustment=all` (split+dividend) end-to-end, with a smoke guard that halts any run
+showing an unexplained > 40% one-day move. Re-running 009/010 on clean data *raised* every number
+(splits had been dragging returns down) but left 010's verdict intact — prices-only large-cap factor
+tilts still fail to generalize (composite 0.83 on BASKET, 0.27 on ALT where it loses to hold-all).
+Caveat: equity magnitudes in 004–010 were understated; anything within ~0.1 Sharpe of a threshold
+there deserves a re-check on adjusted data.
+
+**The one thing that generalizes is beta.** On clean data, equal-weight **hold-all passes the gate on
+both universes** (0.59 / 0.64, DD 14–19%) and beats every factor tilt on the defensive universe — the
+most robust result in 11 cycles, but diversified beta, not alpha. It is a legitimate *baseline to
+run* (with vol-targeting) for a live multi-day session, provided it is never presented as edge.
+
+Next up ([backlog](experiments/backlog.md)): **cycle 012 — genuinely-new, non-price signal**:
+fundamentals-gated quality/value via SEC EDGAR (backlog 4c) or the DeepSeek news-sentiment sleeve
+(backlog #5) — the first real test of non-price alpha, neither subject to the beta/regime dead-end.

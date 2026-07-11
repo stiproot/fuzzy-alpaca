@@ -20,6 +20,7 @@ from returns.pipeline import is_successful
 
 from orchestrator.application.alphas import AlphaSeries, low_volatility, momentum_12_1
 from orchestrator.application.cross_sectional import cross_sectional_composite_walk_forward
+from orchestrator.application.data_quality import split_artifacts
 from orchestrator.application.gate import evaluate
 from orchestrator.domain.backtest import BacktestConfig, WalkForwardResult, periods_per_year
 from orchestrator.domain.gate import GateCriteria
@@ -134,6 +135,14 @@ async def main() -> None:
     if not basket or not alt:
         print("  no bars fetched — is the gateway up?")
         return
+
+    artifacts = split_artifacts({**basket, **alt})
+    if artifacts:
+        print("  ⚠ SPLIT-CONTAMINATION: prices look UNADJUSTED (see exp 011) — results invalid:")
+        for sym, move, when in artifacts[:5]:
+            print(f"      {sym}: {move * 100:.0f}% one-day move on {when[:10]}")
+        return
+    print("  ✓ data clean: no unexplained >40% one-day move (split-adjusted).")
 
     b_beats = _report_universe("BASKET (57)", basket, config, criteria)
     a_beats = _report_universe("ALT (30)", alt, config, criteria)

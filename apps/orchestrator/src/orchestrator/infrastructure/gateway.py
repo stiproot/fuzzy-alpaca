@@ -85,12 +85,20 @@ class GatewayClient:
         return await self._get(f"/v1/market-data/{symbol_path}/snapshot")
 
     async def get_bars(
-        self, symbol_path: str, timeframe: str, limit: int, start: str | None = None
+        self,
+        symbol_path: str,
+        timeframe: str,
+        limit: int,
+        start: str | None = None,
+        adjustment: str = "all",
     ) -> Result[list[Bar], GatewayError]:
-        # symbol_path is the URL form (dash for crypto, e.g. BTC-USD)
+        # symbol_path is the URL form (dash for crypto, e.g. BTC-USD).
+        # adjustment defaults to "all" (split+dividend): raw equity bars corrupt factor math
+        # across splits (a 10:1 split reads as a -90% day). Crypto ignores it. See exp 011.
         path = f"/v1/market-data/{symbol_path}/bars?timeframe={timeframe}&limit={limit}"
         if start is not None:
             path += f"&start={start}"
+        path += f"&adjustment={adjustment}"
         return (await self._get(path)).map(_to_bars)
 
 
