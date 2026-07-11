@@ -38,10 +38,11 @@ construction.
 | [011](experiments/011-split-adjustment-revalidation.md) | 2026-07-11 | With split-*adjusted* prices, does the 009 BASKET edge survive and does the 010 cross-universe verdict hold? | **Fix shipped; 010 verdict holds.** Default `adjustment=all` end-to-end + smoke guard (AVGO −89.9%→24.2%). Prong 1 **falsified** — the BASKET composite *grew* to 0.83 (contamination was *suppressing* it, not inflating). Prong 2 **confirmed** — still fails on ALT (0.27, loses to ALT hold-all 0.64); prices-only large-cap tilts stay closed as a robust edge. **New:** equal-weight hold-all now passes the gate on *both* universes (0.59 / 0.64) — diversified beta is the one generalizable result, but it's beta not alpha |
 | [012](experiments/012-edgar-quality-value.md) | 2026-07-11 | Does a non-price fundamentals tilt (quality × value, SEC EDGAR, PIT) clear the gate, beat both controls, and generalize across universes? | **Refuted.** quality×value blocks on BASKET (0.27, below SPY) and passes on ALT (0.52) but loses to ALT hold-all (0.74) — no edge, no generalization. Clean **inversion** vs prices-only momentum (weak on growth BASKET, stronger on defensive ALT) proves tilt performance is pure universe-style, not alpha. **hold-all beats every tilt — price and fundamental — on both universes.** Non-price signal built & reusable (EDGAR PIT ingest + scorer) |
 | [013](experiments/013-deepseek-news-sentiment.md) | 2026-07-11 | Does DeepSeek news sentiment predict next-day returns at all (post-cutoff)? | **Refuted at the plausibility stage** — a cheap pre-build spike (595 post-cutoff headline/return pairs) showed no separation: bullish bucket mean next-day return +0.000%, (+1)−(−1) spread +0.18% at t≈0.77 (noise). Skipped the full gateway-news + pipeline build. DeepSeek cutoff (Apr 2024) leaves only a ~9-month gate-able window anyway. Spike-before-build is now a standing rule |
+| [014](experiments/014-mvrv-regime-btc.md) | 2026-07-11 | Does an MVRV regime derisk overlay on BTC beat *vol-targeted* buy-and-hold on Sharpe while holding DD ≤ 25%? | **Refuted** across full history + 2015+/2018+ windows — the overlay *loses* Sharpe (1.33→1.05 / 0.96→0.93 / 0.62→0.59) and leaves DD identical (~72%): BTC's crash post-dates MVRV cooling so the overlay can't cut DD, and derisking at MVRV=3 amputates the top. Nothing clears the DD ≤ 25% gate (BTC DD 71–93%, structural — reconfirms 003). Derisk/timing overlays now 0/3 (006/008/014) |
 
 ## Where we stand
 
-Across thirteen cycles, 300+ configs and baskets on crypto + equities: **price/vol/volume TA is
+Across fourteen cycles, 300+ configs and baskets on crypto + equities: **price/vol/volume TA is
 exhausted as an edge source**, macro risk-off overlays on a dip-buyer are refuted (006), external
 claimed winners failed to transfer as US PnL (007, 0/10), daily-lagged term-structure timing of vol
 ETPs *subtracts* value (008), and the prices-only multi-factor composite (009→010) is now **closed**:
@@ -72,11 +73,16 @@ weight*.
 fundamentals (012), and LLM-news (013, killed by a cheap pre-build spike showing no next-day
 separation, t≈0.77). All three are beaten by diversified hold-all beta.
 
-**The one thing that generalizes is beta.** Equal-weight hold-all is the most robust result in 13
-cycles — a legitimate *baseline to run* (with vol-targeting) for a live multi-day session, provided
-it is never presented as edge. Next up ([backlog](experiments/backlog.md)): **pivot to crypto
-non-price signals** (MVRV regime #6, funding-rate derisk #7 — different market, peer-reviewed
-multi-cycle evidence, no split/cutoff issues, but low-N so any pass is low-confidence), **or ship
-the hold-all beta baseline** honestly labelled. New standing rule (013): **spike-before-build** —
-gate any expensive signal integration behind a cheap "does the raw signal separate returns at all?"
-check.
+**Crypto is closed too (014):** the MVRV overlay loses Sharpe and can't cut drawdown, and **single-
+asset crypto structurally cannot clear the DD ≤ 25% gate** (BTC drawdowns are 71–93% in every
+construction — a standing constraint, reconfirming 003). **Daily derisk/timing overlays are now
+0-for-3** (006 VIX, 008 vol-timing, 014 MVRV) — treat the family as researched-and-declined.
+
+**The one thing that generalizes is beta.** After 14 cycles across equities and crypto, **no signal
+has produced a gate-clearing edge**, and diversified equal-weight **hold-all beta is the only
+construction that robustly passes** (on equities). Recommended next ([backlog](experiments/backlog.md)):
+**ship the equal-weight large-cap hold-all + vol-target as the deployable multi-day beta baseline**
+(labelled beta, never alpha) — it directly serves the "run over an extended period" goal, with alpha
+research continuing on top. Funding-rate #7 is the last cheap crypto probe but is the same 0/3
+overlay family on a DD-ungate-able market — low value. Standing rules: **spike-before-build** (013)
+and **controls on identical folds through the same evaluator** (009/010).

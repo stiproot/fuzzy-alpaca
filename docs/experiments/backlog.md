@@ -32,7 +32,7 @@ tests run first and every kill is cheap.
 | ~~4b~~ | ~~009 universe-dependence symmetry check~~ — ran as [010](010-composite-universe-symmetry.md), **confirmed** (tilts subtract value off-universe → prices-only large-cap tilts closed) | — | — | — | — | — |
 | ~~4c~~ | ~~Quality/value sleeve via SEC EDGAR~~ — ran as [012](012-edgar-quality-value.md), **refuted** (blocks on BASKET 0.27, passes ALT 0.52 but loses to hold-all 0.74; ~beta, no generalization) | — | — | ingest built ✓ | — |
 | ~~5~~ | ~~DeepSeek news-sentiment signal~~ — ran a pre-build plausibility spike as [013](013-deepseek-news-sentiment.md), **refuted** (595 post-cutoff pairs, no next-day separation, t≈0.77); full build skipped | — | — | spike only | — |
-| 6 | MVRV regime filter on long-only BTC | on-chain | 0.5–0.9, low confidence | plausible, low-N | S | Coin Metrics community, free |
+| ~~6~~ | ~~MVRV regime filter on long-only BTC~~ — ran as [014](014-mvrv-regime-btc.md), **refuted** (loses Sharpe vs vol-target, DD unchanged; BTC can't clear the DD≤25% gate; derisk overlays now 0/3) | — | — | ingest + evaluator built ✓ | — |
 | 7 | Funding-rate extreme derisk overlay (BTC/ETH) | derivatives positioning | 0.3–0.6 | coin-flip | S | Binance fapi, free |
 | 8 | Earnings-announcement premium / liquid-universe surprise L/S | event-driven | 0.2–0.6 | 25–35% | M (calendar ingest, PIT-hygiene) | Finnhub/FMP free tiers |
 | 9 | Stablecoin supply-growth regime filter | flow | 0.3–0.5 | likely fail | S | DefiLlama, free |
