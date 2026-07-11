@@ -53,6 +53,15 @@ class Account(Frozen):
     equity: str
 
 
+class Position(Frozen):
+    """A held position, at the shape the rebalancer needs (money as decimal strings)."""
+
+    symbol: str
+    side: Literal["long", "short"]
+    qty: str
+    market_value: str  # current $ value; the quantity the rebalancer diffs against a target
+
+
 class Whoami(Frozen):
     authenticated: bool
     trading_mode: TradingMode

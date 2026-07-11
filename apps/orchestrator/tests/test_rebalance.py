@@ -1,0 +1,84 @@
+from orchestrator.application.rebalance import (
+    basket_gross_exposure,
+    plan_rebalance,
+    target_notionals,
+)
+from orchestrator.domain.models import Position
+from orchestrator.domain.strategy import Bar
+
+
+def _pos(sym: str, mv: float) -> Position:
+    return Position(symbol=sym, side="long", qty="1", market_value=f"{mv:.2f}")
+
+
+def test_target_notionals_equal_weight_and_gross() -> None:
+    t = target_notionals(["A", "B", "C", "D"], equity=10_000.0, gross_exposure=1.0)
+    assert t == {"A": 2500.0, "B": 2500.0, "C": 2500.0, "D": 2500.0}
+    half = target_notionals(["A", "B"], 10_000.0, 0.5)
+    assert half == {"A": 2500.0, "B": 2500.0}
+    assert target_notionals([], 10_000.0, 1.0) == {}
+    assert target_notionals(["A"], 0.0, 1.0) == {}
+
+
+def _ramp(closes: list[float]) -> list[Bar]:
+    return [
+        Bar(ts=f"t{i}", open=c, high=c, low=c, close=c, volume=1.0)
+        for i, c in enumerate(closes)
+    ]
+
+
+def test_basket_gross_exposure_lower_when_basket_is_volatile() -> None:
+    calm = {s: _ramp([100.0 * 1.001**i for i in range(200)]) for s in ("A", "B")}
+    jag = {s: _ramp([100.0 * 1.001**i * (1.05 if i % 2 else 0.95) for i in range(200)])
+           for s in ("A", "B")}
+    g_calm = basket_gross_exposure(calm, 0.15, 30, 252.0)
+    g_jag = basket_gross_exposure(jag, 0.15, 30, 252.0)
+    assert g_calm > g_jag
+    assert 0.2 <= g_jag <= 1.0
+
+
+def test_plan_rebalance_fresh_account_buys_equal_weight() -> None:
+    targets = target_notionals(["AAPL", "MSFT"], 2000.0, 1.0)  # 1000 each
+    orders = plan_rebalance("run1", targets, [], max_order_notional=5000.0)
+    assert {o.symbol for o in orders} == {"AAPL", "MSFT"}
+    assert all(o.side == "buy" and o.notional == "1000.00" and o.type == "market" for o in orders)
+    assert all(o.client_order_id.startswith("run1-buy-") and len(o.client_order_id) <= 48
+               for o in orders)
+
+
+def test_plan_rebalance_skips_within_band() -> None:
+    targets = {"AAPL": 1000.0}
+    # holding 900 vs target 1000 → 10% delta < 25% band → skip
+    assert plan_rebalance("r", targets, [_pos("AAPL", 900.0)]) == []
+    # holding 600 → 40% delta > band → buy the 400 delta
+    orders = plan_rebalance("r", targets, [_pos("AAPL", 600.0)], max_order_notional=5000.0)
+    assert len(orders) == 1 and orders[0].side == "buy" and orders[0].notional == "400.00"
+
+
+def test_plan_rebalance_flattens_out_of_universe_position() -> None:
+    orders = plan_rebalance("r", {"AAPL": 1000.0}, [_pos("TSLA", 500.0)], max_order_notional=5000.0)
+    tsla = [o for o in orders if o.symbol == "TSLA"]
+    assert len(tsla) == 1 and tsla[0].side == "sell" and tsla[0].notional == "500.00"
+
+
+def test_plan_rebalance_sell_never_exceeds_held() -> None:
+    # target 0 for a held name, but max_order caps and sell can't exceed the 300 held
+    orders = plan_rebalance("r", {}, [_pos("X", 300.0)], max_order_notional=1000.0)
+    assert orders[0].side == "sell" and orders[0].notional == "300.00"
+
+
+def test_plan_rebalance_caps_each_order() -> None:
+    targets = {"A": 5000.0}
+    orders = plan_rebalance("r", targets, [], min_order_notional=10.0, max_order_notional=1000.0)
+    assert orders[0].notional == "1000.00"  # capped
+
+
+def test_plan_rebalance_dust_below_min_is_skipped() -> None:
+    assert plan_rebalance("r", {"A": 1005.0}, [_pos("A", 1000.0)], min_order_notional=10.0) == []
+
+
+def test_plan_rebalance_aggregate_buy_cap_scales_down() -> None:
+    targets = target_notionals(["A", "B"], 4000.0, 1.0)  # 2000 each
+    orders = plan_rebalance("r", targets, [], max_order_notional=5000.0, max_total_buy=1000.0)
+    # total desired buy 4000, capped to 1000 → each scaled to 500
+    assert all(o.notional == "500.00" for o in orders)

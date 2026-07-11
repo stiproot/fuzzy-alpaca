@@ -6,7 +6,7 @@ from __future__ import annotations
 import httpx
 from returns.result import Failure, Result, Success
 
-from orchestrator.domain.models import Account, GatewayError, Order, PlaceOrder, Whoami
+from orchestrator.domain.models import Account, GatewayError, Order, PlaceOrder, Position, Whoami
 from orchestrator.domain.strategy import Bar
 
 
@@ -81,6 +81,11 @@ class GatewayClient:
     async def get_positions_raw(self) -> Result[object, GatewayError]:
         return (await self._get("/v1/positions")).map(lambda b: b)
 
+    async def get_positions(self) -> Result[list[Position], GatewayError]:
+        """Typed current holdings (money as decimal strings). The rebalancer diffs `market_value`
+        against target notionals; never cache for sizing — read fresh before every rebalance."""
+        return (await self._get("/v1/positions")).map(_to_positions)
+
     async def get_snapshot_raw(self, symbol_path: str) -> Result[dict[str, object], GatewayError]:
         return await self._get(f"/v1/market-data/{symbol_path}/snapshot")
 
@@ -142,6 +147,23 @@ def _to_bars(b: dict[str, object]) -> list[Bar]:
         )
         for r in rows
     ]
+
+
+def _to_positions(body: object) -> list[Position]:
+    # /v1/positions returns a bare JSON array of camelCase position objects.
+    items = body if isinstance(body, list) else []
+    out: list[Position] = []
+    for p in items:
+        if not isinstance(p, dict):
+            continue
+        mv = p.get("marketValue")
+        out.append(Position(
+            symbol=str(p.get("symbol", "")),
+            side="short" if p.get("side") == "short" else "long",
+            qty=str(p.get("qty", "0")),
+            market_value=str(mv) if mv is not None else "0",
+        ))
+    return out
 
 
 def _to_order(b: dict[str, object]) -> Order:

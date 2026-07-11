@@ -1,0 +1,78 @@
+# Plan — Ship the equal-weight beta baseline for a multi-day paper run
+
+*Transient change log. On completion, extract durable knowledge to the permanent docs and mark this
+historical.*
+
+## Why
+
+Fourteen research cycles ([`docs/experiments.md`](../experiments.md)) established that **no signal
+family** we tested — price TA, cross-sectional factor tilts, fundamentals, LLM-news, on-chain
+regime — produces a gate-clearing *edge*; every long-only tilt reduces to universe-style beta, and
+single-asset crypto can't clear the drawdown gate at all. The **one construction that robustly clears
+the walk-forward gate** is **equal-weight hold-all of a liquid large-cap universe** (OOS Sharpe
+0.59–0.74 across both test universes on split-adjusted data, cycles 011–012). It is **beta, not
+alpha** — and that is exactly what we are shipping: an honest, diversified beta baseline that
+actually *runs over an extended period* (the user's stated goal), with alpha research continuing on
+top of it.
+
+**This is not presented as edge.** The gate passes on hold-all, so it is a legitimate deployable
+strategy under the "gate is binding" rule — but every artifact must label it **beta baseline**, never
+alpha.
+
+## What (scope of the MVP)
+
+A **paper-mode** rebalance executor that, on a schedule, moves the account toward equal-weight,
+vol-targeted target weights over a fixed large-cap allowlist, running for multiple days.
+
+- **Universe:** the 57-name `BASKET` allowlist (cycles 007–012), liquid US large caps. Fixed,
+  allowlisted.
+- **Target weights:** equal weight across the universe, scaled by the existing vol-target layer
+  (`application/sizing.py`) at the *portfolio* level (a single gross-exposure multiplier from
+  realized portfolio vol), so gross exposure falls in turbulent regimes.
+- **Rebalance:** periodic (daily at/after the open, or every N hours — TBD from what scheduling
+  exists). Diff current positions → target notional; place idempotent orders for the deltas only.
+- **Safety (non-negotiable, from the orchestration guide §4):** assert `tradingMode=paper` at start;
+  deterministic `clientOrderId = {runId}-{step}`; per-order + per-day spend caps; symbol allowlist;
+  drawdown halt (cut new entries at −10%, flatten at −15%); fresh account/positions read before every
+  sizing; manual kill switch (cancel-all + flatten). Never trade on a cached account/position read.
+- **Journal:** mirror every order + each rebalance decision (target vs actual) for later
+  realized-vs-expected evaluation.
+
+**Out of scope for the MVP:** live capital (paper only), intraday signals, the LLM tiers, webhooks.
+Weeks of paper before any live consideration, per the validation pipeline.
+
+## Design (to be finalized after execution-path recon)
+
+- **`compute_target_weights(universe, bars, equity) → {symbol: target_notional}`** — pure: equal
+  weight × portfolio vol-target multiplier, capped at no leverage. Reuses `sizing.realized_vol`.
+- **`plan_rebalance(targets, positions, account) → [OrderIntent]`** — pure: diff to orders, apply
+  spend caps + allowlist + min-order floor, skip dust.
+- **`execute_rebalance(...)`** — the eff--ful edge: fresh account/positions → compute → plan →
+  place idempotent orders via the gateway → poll fills → journal. Paper-asserted; drawdown-gated.
+- **Runner / schedule:** hang `execute_rebalance` on whatever periodic mechanism exists (Dapr
+  workflow, cron, or a simple long-running loop with a sleep + halt conditions).
+
+## Progress
+
+| Step | Status | Notes |
+|---|---|---|
+| Recon execution path | ✅ done | Reuse: place_order/get_order/get_account, ids.client_order_id, Dapr workflow host, DecisionsJournal. Build: multi-symbol rebalance, positions reader, safety rails, scheduler. |
+| Plan doc (this) | ✅ done | |
+| Pure core: `target_notionals` + `basket_gross_exposure` + `plan_rebalance` + tests | ✅ done | `application/rebalance.py`, 9 tests. Equal-weight × portfolio vol-target; diff→orders with band/caps/allowlist/flatten. |
+| Typed positions reader | ✅ done | `Position` model + `GatewayClient.get_positions` / `_to_positions`. |
+| Dry-run rebalancer + verify against paper | ✅ done | `scripts/rebalance.py` (dry-run default, `--execute` guarded). Verified: reads real paper acct ($100k equity), plans 55 equal-weight buys + flattens stray BTC/USD, deterministic idempotent clientOrderIds. |
+| `--execute` a real paper rebalance | ⏳ awaiting user go-ahead | code ready; places 56 paper orders. |
+| Scheduled multi-day loop | todo | a lock-guarded periodic host (model on `agent_app.py`) or a Dapr cron scoped to trading; re-reads account/positions each tick. |
+| Drawdown halt + kill switch | todo | halt new buys at −10% equity DD, flatten at −15%; kill = cancel-all + flatten. Needs cancel-order/close on the client. |
+| Journal orders + decisions | todo | reuse `DecisionsJournal`; consider an orders table. |
+
+## Deltas from plan
+
+- Recon: `adjustment` split-fix (cycle 011) already applies to the live path — `get_bars` defaults
+  to `all`, so the deployment gets split-adjusted bars for free.
+- Portfolio vol-target implemented at the **basket** level (equal-weight index realized vol → one
+  gross multiplier), not per-name — simpler and matches "delever the whole book in turbulence."
+- Dry-run surfaced a stray **BTC/USD** paper position; the planner correctly flattens out-of-universe
+  holdings (target 0). Confirms the allowlist-flatten behavior on real data.
+- Paper account has **$400k buying power vs $100k equity** (margin enabled); the aggregate buy cap
+  keys off buying power × 0.95, and gross exposure keys off equity, so the book stays ~1× net.
