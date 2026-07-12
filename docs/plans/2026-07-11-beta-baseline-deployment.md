@@ -65,7 +65,8 @@ Weeks of paper before any live consideration, per the validation pipeline.
 | Kill switch (cancel-all + flatten) | ✅ done | `GatewayClient.cancel_all_orders` + `close_position`; `--kill` mode. Dry-run verified. |
 | Scheduled multi-day loop | ✅ done | `--loop SECS` mode in `scripts/rebalance.py` (re-reads account/positions each tick, governor-gated). Deploy via a long-running process / docker; Ctrl-C to stop. |
 | Dry-run verify governor + kill | ✅ done | Verified against paper: dd 0.0% [normal], 56 orders; kill dry-run reports flatten intent. |
-| `--execute` a real paper rebalance | ⏳ awaiting user go-ahead | code + safety rails ready; places 56 paper orders. |
+| `--execute` a real paper rebalance | ✅ done (2026-07-12) | 54/56 accepted + queued (market closed Sun → fill Mon open; ~$97k buying power reserved). 2 failures → follow-ups below. |
+| Fix non-fractionable + crypto orders | ⏳ next | notional orders fail on non-fractionable names (HON) and crypto sells (BTC/USD). |
 | Journal orders + decisions | todo (post-execute) | reuse `DecisionsJournal`; consider an orders table. |
 
 ## Deltas from plan
@@ -78,3 +79,17 @@ Weeks of paper before any live consideration, per the validation pipeline.
   holdings (target 0). Confirms the allowlist-flatten behavior on real data.
 - Paper account has **$400k buying power vs $100k equity** (margin enabled); the aggregate buy cap
   keys off buying power × 0.95, and gross exposure keys off equity, so the book stays ~1× net.
+- **First execute (2026-07-12, Sunday):** 54/56 orders accepted; buying power fell ~$97k (reserved),
+  confirming they queued for the next open (equities don't fill on weekends). Two failures to fix
+  before the loop runs:
+  1. **Non-fractionable names reject notional orders** — `HON` failed "asset is not fractionable".
+     Notional (fractional-dollar) orders only work for fractionable assets. Fix: for a
+     non-fractionable name, place a whole-share `qty = floor(target_notional / price)` order (needs
+     a price, i.e. the latest close or snapshot), or drop it from the allowlist. Several large caps
+     (BRK, some industrials) are non-fractionable.
+  2. **Crypto sell via notional fails schema** — flattening `BTC/USD` by notional errored; crypto
+     mutations want `qty`. The stray crypto position is out-of-universe anyway; either close it via
+     `close_position` (the kill path already does) or handle crypto legs by qty. Low priority (a
+     $27 stray).
+  Neither blocks the equity book (54 large caps queued); both should be fixed before enabling
+  `--loop` so a non-fractionable name isn't retried-and-rejected every tick.
