@@ -20,6 +20,7 @@ import asyncio
 import json
 import os
 import sys
+from datetime import UTC, datetime
 
 from returns.pipeline import is_successful
 
@@ -156,8 +157,11 @@ async def tick(gw: GatewayClient, execute: bool, fractionable: dict[str, bool]) 
                                   periods_per_year(TIMEFRAME, "equity"))
     deployable = min(equity, CAPITAL_BUDGET)  # sparing capital use
     targets = target_notionals(list(aligned), deployable, gross)
+    # Unique per rebalance so clientOrderIds are fresh across runs (idempotency is within a run,
+    # not across them — a fixed id would replay a prior/cancelled order and place nothing).
+    rebalance_id = f"bb-{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}"
     orders = plan_rebalance(
-        "beta-baseline", targets, positions, prices, fractionable,
+        rebalance_id, targets, positions, prices, fractionable,
         min_order_notional=MIN_ORDER, max_order_notional=MAX_ORDER,
         rebalance_band=REBALANCE_BAND, max_total_buy=buying_power * 0.95,
     )

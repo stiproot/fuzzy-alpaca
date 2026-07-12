@@ -69,8 +69,10 @@ Weeks of paper before any live consideration, per the validation pipeline.
 | Fix non-fractionable + crypto orders | ✅ done | Fractionable→notional, non-fractionable→whole-share qty (`get_asset` fractionability); strays closed via `close_position`. Only HON is non-fractionable in the universe. |
 | Sparing capital use ($300k paper) | ✅ done | `CAPITAL_BUDGET` (default $30k) caps deployed dollars; deploy = min(equity, budget). Dry-run: $545/name × 55 = ~$30k, leaving ~$270k headroom. |
 | Cancel first-execute's queued orders | ✅ done | Cancelled (unfilled); buying power restored $302k → $400k. Clean slate for the sparing book. |
-| Re-execute the corrected sparing book | ⏳ awaiting go-ahead | dry-run verified (HON qty, BTC/USD close, $30k deploy). |
-| Journal orders + decisions | todo (post-execute) | reuse `DecisionsJournal`; consider an orders table. |
+| Fix idempotency scope (unique rebalance id) | ✅ done | Fixed literal `beta-baseline` id made re-runs replay prior/cancelled orders (place nothing). Now `bb-{UTC timestamp}` per rebalance — fresh clientOrderIds across runs, still deterministic within a run. |
+| Re-execute the corrected sparing book | ✅ done (2026-07-12) | 55 orders (54 buys + 1 NVDA trim), **0 replays, 0 failures**, ~$29.3k reserved (sparing), HON→qty 2, BTC/USD closed. Queued for Monday's open. |
+| Journal orders + decisions | todo | reuse `DecisionsJournal`; consider an orders table. |
+| Enable `--loop` for the multi-day run | todo | needs a deployed host (docker/cron) to persist for days; each tick now gets a fresh rebalance id. |
 
 ## Deltas from plan
 
@@ -96,3 +98,12 @@ Weeks of paper before any live consideration, per the validation pipeline.
      $27 stray).
   Neither blocks the equity book (54 large caps queued); both should be fixed before enabling
   `--loop` so a non-fractionable name isn't retried-and-rejected every tick.
+- **Idempotency-scope bug (found on the sparing re-execute):** a fixed literal `rebalance_id`
+  ("beta-baseline") gives every rebalance the SAME `clientOrderId`s. After cancelling the first
+  book and re-executing, 53/55 orders came back as `idempotentReplay=true` (replaying the cancelled
+  orders) and placed nothing — only the 2 genuinely-new ids (NVDA sell, HON qty) landed. Idempotency
+  is meant to be *within* one rebalance (retry-safe), not across rebalances. Fix: `rebalance_id =
+  bb-{UTC YYYYMMDDHHMMSS}`, unique per tick. After the fix + a clean cancel, the re-execute placed
+  all 55 with 0 replays / 0 failures. Lesson: the idempotency key must derive from a *per-run*
+  identity (workflow instance / timestamp), never a constant — exactly the guide's
+  `{workflowInstanceId}-{step}` rule.
