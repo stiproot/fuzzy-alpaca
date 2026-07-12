@@ -55,6 +55,14 @@ class GatewayClient:
             return Failure(_transport_error(f"POST {path}: {exc}"))
         return _parse(resp)
 
+    async def _delete(self, path: str) -> Result[dict[str, object], GatewayError]:
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                resp = await client.delete(f"{self._base}{path}", headers=self._headers)
+        except httpx.HTTPError as exc:
+            return Failure(_transport_error(f"DELETE {path}: {exc}"))
+        return _parse(resp)
+
     async def get_whoami(self) -> Result[Whoami, GatewayError]:
         return (await self._get("/v1/whoami")).map(
             lambda b: Whoami(
@@ -85,6 +93,14 @@ class GatewayClient:
         """Typed current holdings (money as decimal strings). The rebalancer diffs `market_value`
         against target notionals; never cache for sizing — read fresh before every rebalance."""
         return (await self._get("/v1/positions")).map(_to_positions)
+
+    async def cancel_all_orders(self) -> Result[dict[str, object], GatewayError]:
+        """Kill-switch part 1: cancel every open order (guide §4). Requires ?confirm=true."""
+        return await self._delete("/v1/orders?confirm=true")
+
+    async def close_position(self, symbol_path: str) -> Result[Order, GatewayError]:
+        """Kill-switch part 2: flatten one position (the broker places the closing order)."""
+        return (await self._delete(f"/v1/positions/{symbol_path}")).map(_to_order)
 
     async def get_snapshot_raw(self, symbol_path: str) -> Result[dict[str, object], GatewayError]:
         return await self._get(f"/v1/market-data/{symbol_path}/snapshot")

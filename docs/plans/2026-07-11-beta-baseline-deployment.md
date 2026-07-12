@@ -61,10 +61,12 @@ Weeks of paper before any live consideration, per the validation pipeline.
 | Pure core: `target_notionals` + `basket_gross_exposure` + `plan_rebalance` + tests | ✅ done | `application/rebalance.py`, 9 tests. Equal-weight × portfolio vol-target; diff→orders with band/caps/allowlist/flatten. |
 | Typed positions reader | ✅ done | `Position` model + `GatewayClient.get_positions` / `_to_positions`. |
 | Dry-run rebalancer + verify against paper | ✅ done | `scripts/rebalance.py` (dry-run default, `--execute` guarded). Verified: reads real paper acct ($100k equity), plans 55 equal-weight buys + flattens stray BTC/USD, deterministic idempotent clientOrderIds. |
-| `--execute` a real paper rebalance | ⏳ awaiting user go-ahead | code ready; places 56 paper orders. |
-| Scheduled multi-day loop | todo | a lock-guarded periodic host (model on `agent_app.py`) or a Dapr cron scoped to trading; re-reads account/positions each tick. |
-| Drawdown halt + kill switch | todo | halt new buys at −10% equity DD, flatten at −15%; kill = cancel-all + flatten. Needs cancel-order/close on the client. |
-| Journal orders + decisions | todo | reuse `DecisionsJournal`; consider an orders table. |
+| Drawdown governor (halt −10% / flatten −15%) | ✅ done | `application/governor.py` pure + 5 tests; peak persisted across ticks in a state file; integrated into the tick. |
+| Kill switch (cancel-all + flatten) | ✅ done | `GatewayClient.cancel_all_orders` + `close_position`; `--kill` mode. Dry-run verified. |
+| Scheduled multi-day loop | ✅ done | `--loop SECS` mode in `scripts/rebalance.py` (re-reads account/positions each tick, governor-gated). Deploy via a long-running process / docker; Ctrl-C to stop. |
+| Dry-run verify governor + kill | ✅ done | Verified against paper: dd 0.0% [normal], 56 orders; kill dry-run reports flatten intent. |
+| `--execute` a real paper rebalance | ⏳ awaiting user go-ahead | code + safety rails ready; places 56 paper orders. |
+| Journal orders + decisions | todo (post-execute) | reuse `DecisionsJournal`; consider an orders table. |
 
 ## Deltas from plan
 
