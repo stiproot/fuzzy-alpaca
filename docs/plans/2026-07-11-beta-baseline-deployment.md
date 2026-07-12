@@ -66,7 +66,10 @@ Weeks of paper before any live consideration, per the validation pipeline.
 | Scheduled multi-day loop | ✅ done | `--loop SECS` mode in `scripts/rebalance.py` (re-reads account/positions each tick, governor-gated). Deploy via a long-running process / docker; Ctrl-C to stop. |
 | Dry-run verify governor + kill | ✅ done | Verified against paper: dd 0.0% [normal], 56 orders; kill dry-run reports flatten intent. |
 | `--execute` a real paper rebalance | ✅ done (2026-07-12) | 54/56 accepted + queued (market closed Sun → fill Mon open; ~$97k buying power reserved). 2 failures → follow-ups below. |
-| Fix non-fractionable + crypto orders | ⏳ next | notional orders fail on non-fractionable names (HON) and crypto sells (BTC/USD). |
+| Fix non-fractionable + crypto orders | ✅ done | Fractionable→notional, non-fractionable→whole-share qty (`get_asset` fractionability); strays closed via `close_position`. Only HON is non-fractionable in the universe. |
+| Sparing capital use ($300k paper) | ✅ done | `CAPITAL_BUDGET` (default $30k) caps deployed dollars; deploy = min(equity, budget). Dry-run: $545/name × 55 = ~$30k, leaving ~$270k headroom. |
+| Cancel first-execute's queued orders | ✅ done | Cancelled (unfilled); buying power restored $302k → $400k. Clean slate for the sparing book. |
+| Re-execute the corrected sparing book | ⏳ awaiting go-ahead | dry-run verified (HON qty, BTC/USD close, $30k deploy). |
 | Journal orders + decisions | todo (post-execute) | reuse `DecisionsJournal`; consider an orders table. |
 
 ## Deltas from plan

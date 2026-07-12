@@ -62,6 +62,14 @@ class Position(Frozen):
     market_value: str  # current $ value; the quantity the rebalancer diffs against a target
 
 
+class Asset(Frozen):
+    """Tradability facts the rebalancer needs: notional orders require a fractionable asset."""
+
+    symbol: str
+    tradable: bool
+    fractionable: bool
+
+
 class Whoami(Frozen):
     authenticated: bool
     trading_mode: TradingMode

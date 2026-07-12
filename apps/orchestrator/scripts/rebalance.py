@@ -50,6 +50,8 @@ VOL_WINDOW = 30
 MIN_ORDER = 10.0
 MAX_ORDER = 5000.0
 REBALANCE_BAND = 0.25
+# Sparing capital use: deploy at most this many dollars (paper account is ~$300k; keep headroom).
+CAPITAL_BUDGET = float(os.environ.get("CAPITAL_BUDGET", "30000"))
 STATE_FILE = os.environ.get("BETA_STATE", "/tmp/beta-baseline-state.json")
 
 
@@ -79,6 +81,16 @@ async def _fetch_aligned(gw: GatewayClient, symbols: list[str]) -> dict[str, lis
     return {s: b[-common:] for s, b in out.items()}
 
 
+async def _fractionability(gw: GatewayClient, symbols: list[str]) -> dict[str, bool]:
+    """Which names accept notional orders. Fetched once per run (static), lightly throttled."""
+    out: dict[str, bool] = {}
+    for sym in symbols:
+        await asyncio.sleep(0.15)
+        r = await gw.get_asset(url_symbol(sym))
+        out[sym] = r.unwrap().fractionable if is_successful(r) else True
+    return out
+
+
 async def _kill(gw: GatewayClient) -> None:
     print("  KILL SWITCH — cancelling all orders + flattening positions…")
     c = await gw.cancel_all_orders()
@@ -102,7 +114,7 @@ async def _assert_paper(gw: GatewayClient) -> bool:
     return True
 
 
-async def tick(gw: GatewayClient, execute: bool) -> bool:
+async def tick(gw: GatewayClient, execute: bool, fractionable: dict[str, bool]) -> bool:
     """One rebalance. Returns False if the governor flattened the book (stop the loop)."""
     acct = await gw.get_account()
     pos = await gw.get_positions()
@@ -125,28 +137,41 @@ async def tick(gw: GatewayClient, execute: bool) -> bool:
             print("    DRY RUN — would cancel all + flatten.")
         return False
 
+    # Flatten any out-of-universe holdings (e.g. stray crypto) via close_position — uniform for
+    # equities and crypto, and sidesteps notional/qty asymmetries.
+    universe = set(UNIVERSE)
+    strays = [p for p in positions if p.symbol not in universe]
+    for p in strays:
+        print(f"    stray {p.symbol} (${float(p.market_value):,.2f}) → "
+              f"{'closing' if execute else 'would close'}")
+        if execute:
+            await gw.close_position(url_symbol(p.symbol))
+
     aligned = await _fetch_aligned(gw, UNIVERSE)
     if not aligned:
         print("  no bars fetched — skipping tick.")
         return True
+    prices = {s: b[-1].close for s, b in aligned.items()}
     gross = basket_gross_exposure(aligned, VOL_TARGET, VOL_WINDOW,
                                   periods_per_year(TIMEFRAME, "equity"))
-    targets = target_notionals(list(aligned), equity, gross)
+    deployable = min(equity, CAPITAL_BUDGET)  # sparing capital use
+    targets = target_notionals(list(aligned), deployable, gross)
     orders = plan_rebalance(
-        "beta-baseline", targets, positions,
+        "beta-baseline", targets, positions, prices, fractionable,
         min_order_notional=MIN_ORDER, max_order_notional=MAX_ORDER,
         rebalance_band=REBALANCE_BAND, max_total_buy=buying_power * 0.95,
     )
     if gov.action == "halt_buys":
         orders = [o for o in orders if o.side == "sell"]  # no new risk under drawdown
 
-    per = equity * gross / len(aligned) if aligned else 0.0
-    print(f"  {'EXECUTE' if execute else 'DRY RUN'} — equity ${equity:,.0f}  gross {gross:.0%}  "
-          f"dd {gov.drawdown:.1%} [{gov.action}]  {len(aligned)} names  ${per:,.0f}/name  "
-          f"→ {len(orders)} orders")
+    per = deployable * gross / len(aligned) if aligned else 0.0
+    print(f"  {'EXECUTE' if execute else 'DRY RUN'} — equity ${equity:,.0f}  "
+          f"deploy ${deployable:,.0f}  gross {gross:.0%}  dd {gov.drawdown:.1%} [{gov.action}]  "
+          f"{len(aligned)} names  ${per:,.0f}/name → {len(orders)} orders")
     if not execute:
         for o in orders[:6]:
-            print(f"    would {o.side} {o.symbol} ${o.notional}")
+            amt = f"${o.notional}" if o.notional else f"{o.qty}sh"
+            print(f"    would {o.side} {o.symbol} {amt}")
         if len(orders) > 6:
             print(f"    … +{len(orders) - 6} more (run --execute to place)")
         return True
@@ -188,8 +213,13 @@ async def main() -> None:
     mode = "EXECUTE" if execute else "DRY RUN"
     loop_note = f", loop every {loop_secs}s" if loop_secs else ""
     print(f"\n  BETA BASELINE — paper, {mode}{loop_note}. Governor: halt −10% / flatten −15%.")
+    print(f"  Fetching fractionability for {len(UNIVERSE)} names…")
+    fractionable = await _fractionability(gw, UNIVERSE)
+    non_frac = [s for s, f in fractionable.items() if not f]
+    if non_frac:
+        print(f"  non-fractionable (whole-share qty orders): {non_frac}")
     while True:
-        keep_going = await tick(gw, execute)
+        keep_going = await tick(gw, execute, fractionable)
         if not loop_secs or not keep_going:
             break
         await asyncio.sleep(loop_secs)

@@ -60,48 +60,69 @@ def plan_rebalance(
     rebalance_id: str,
     targets: Mapping[str, float],
     positions: Sequence[Position],
+    prices: Mapping[str, float],
+    fractionable: Mapping[str, bool],
     *,
     min_order_notional: float = 10.0,
     max_order_notional: float = 1000.0,
     rebalance_band: float = 0.25,
     max_total_buy: float | None = None,
 ) -> list[PlaceOrder]:
-    """Diff current market values against `targets` into market orders. A position outside `targets`
-    is flattened (target 0). Skips deltas below `min_order_notional` or within `rebalance_band` of a
-    name's target (anti-churn). Caps each order at `max_order_notional`; a sell never exceeds the
-    held value. If `max_total_buy` is set and buys exceed it, all buys scale down proportionally
-    (aggregate spend cap). Deterministic `clientOrderId = {rebalance_id}-{side}-{symbol}`."""
-    held = {p.symbol: float(p.market_value) for p in positions}
-    symbols = sorted(set(targets) | set(held))
+    """Diff current market values against `targets` (the universe) into market orders. Skips deltas
+    below `min_order_notional` or within `rebalance_band` of a name's target (anti-churn), caps each
+    at `max_order_notional`, and scales buys down proportionally if they exceed `max_total_buy`
+    (aggregate spend cap). Order form depends on the asset: **fractionable → a notional (dollar)
+    order**; **non-fractionable → a whole-share `qty` order** (`floor(amount / price)`, skipped if
+    < 1 share, and never more than the held shares on a sell) — Alpaca rejects notional orders on
+    non-fractionable assets. Out-of-universe holdings are NOT flattened here; the executor closes
+    them via `close_position` (uniform for equities and crypto). Deterministic
+    `clientOrderId = {rebalance_id}-{side}-{symbol}`."""
+    held_value = {p.symbol: float(p.market_value) for p in positions}
+    held_qty = {p.symbol: float(p.qty) for p in positions}
 
-    raw: list[tuple[str, OrderSide, float]] = []  # (symbol, side, notional)
-    for sym in symbols:
-        target = float(targets.get(sym, 0.0))
-        current = held.get(sym, 0.0)
+    raw: list[tuple[str, OrderSide, float]] = []  # (symbol, side, dollar amount)
+    for sym in sorted(targets):
+        target = float(targets[sym])
+        current = held_value.get(sym, 0.0)
         delta = target - current
         if abs(delta) < min_order_notional:
             continue
         if target > 0 and abs(delta) < rebalance_band * target:
             continue  # within tolerance — don't churn
         side: OrderSide = "buy" if delta > 0 else "sell"
-        notional = min(abs(delta), max_order_notional)
+        amount = min(abs(delta), max_order_notional)
         if side == "sell":
-            notional = min(notional, current)  # never sell more than held
-        if notional >= min_order_notional:
-            raw.append((sym, side, notional))
+            amount = min(amount, current)  # never sell more than held value
+        if amount >= min_order_notional:
+            raw.append((sym, side, amount))
 
-    total_buy = sum(n for _, side, n in raw if side == "buy")
+    total_buy = sum(a for _, side, a in raw if side == "buy")
     scale = (max_total_buy / total_buy) if (max_total_buy is not None and total_buy > max_total_buy
                                             and total_buy > 0) else 1.0
 
     orders: list[PlaceOrder] = []
-    for sym, side, notional in raw:
-        amt = notional * scale if side == "buy" else notional
+    for sym, side, amount in raw:
+        amt = amount * scale if side == "buy" else amount
         if amt < min_order_notional:
+            continue
+        if fractionable.get(sym, True):
+            orders.append(PlaceOrder(
+                symbol=sym, side=side, type="market", time_in_force="day",
+                client_order_id=client_order_id(rebalance_id, f"{side}-{sym}"),
+                notional=f"{amt:.2f}",
+            ))
+            continue
+        price = prices.get(sym, 0.0)
+        if price <= 0:
+            continue
+        qty = int(amt / price)  # whole shares only
+        if side == "sell":
+            qty = min(qty, int(held_qty.get(sym, 0.0)))
+        if qty < 1:
             continue
         orders.append(PlaceOrder(
             symbol=sym, side=side, type="market", time_in_force="day",
             client_order_id=client_order_id(rebalance_id, f"{side}-{sym}"),
-            notional=f"{amt:.2f}",
+            qty=str(qty),
         ))
     return orders

@@ -6,7 +6,15 @@ from __future__ import annotations
 import httpx
 from returns.result import Failure, Result, Success
 
-from orchestrator.domain.models import Account, GatewayError, Order, PlaceOrder, Position, Whoami
+from orchestrator.domain.models import (
+    Account,
+    Asset,
+    GatewayError,
+    Order,
+    PlaceOrder,
+    Position,
+    Whoami,
+)
 from orchestrator.domain.strategy import Bar
 
 
@@ -101,6 +109,16 @@ class GatewayClient:
     async def close_position(self, symbol_path: str) -> Result[Order, GatewayError]:
         """Kill-switch part 2: flatten one position (the broker places the closing order)."""
         return (await self._delete(f"/v1/positions/{symbol_path}")).map(_to_order)
+
+    async def get_asset(self, symbol_path: str) -> Result[Asset, GatewayError]:
+        """Tradability + fractionability — notional orders require a fractionable asset."""
+        return (await self._get(f"/v1/assets/{symbol_path}")).map(
+            lambda b: Asset(
+                symbol=str(b["symbol"]),
+                tradable=bool(b.get("tradable", False)),
+                fractionable=bool(b.get("fractionable", False)),
+            )
+        )
 
     async def get_snapshot_raw(self, symbol_path: str) -> Result[dict[str, object], GatewayError]:
         return await self._get(f"/v1/market-data/{symbol_path}/snapshot")
