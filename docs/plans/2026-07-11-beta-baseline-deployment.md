@@ -71,6 +71,7 @@ Weeks of paper before any live consideration, per the validation pipeline.
 | Cancel first-execute's queued orders | ✅ done | Cancelled (unfilled); buying power restored $302k → $400k. Clean slate for the sparing book. |
 | Fix idempotency scope (unique rebalance id) | ✅ done | Fixed literal `beta-baseline` id made re-runs replay prior/cancelled orders (place nothing). Now `bb-{UTC timestamp}` per rebalance — fresh clientOrderIds across runs, still deterministic within a run. |
 | Re-execute the corrected sparing book | ✅ done (2026-07-12) | 55 orders (54 buys + 1 NVDA trim), **0 replays, 0 failures**, ~$29.3k reserved (sparing), HON→qty 2, BTC/USD closed. Queued for Monday's open. |
+| **Verify fills at Monday open** | ✅ done (2026-07-13) | Book fully materialized: **55/55 names filled, 0 open orders**, invested $29,854 (~$30k budget), per-name min $443 / median $545 / max $573, NVDA trimmed $832→$530, HON = 2 whole shares, no strays. On-target equal-weight beta book, live on paper. |
 | Journal orders + decisions | todo | reuse `DecisionsJournal`; consider an orders table. |
 | Enable `--loop` for the multi-day run | todo | needs a deployed host (docker/cron) to persist for days; each tick now gets a fresh rebalance id. |
 
