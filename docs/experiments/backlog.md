@@ -8,7 +8,8 @@ four research reports under [`research/`](research/):
 [LLM/news sentiment](research/2026-07-08-llm-news-sentiment.md) ·
 [event-driven/structural](research/2026-07-08-event-driven-structural.md) ·
 [crypto non-price + base rates](research/2026-07-08-crypto-nonprice-signals.md) ·
-[vibe-trading exploration](research/2026-07-08-vibe-trading.md).
+[vibe-trading exploration](research/2026-07-08-vibe-trading.md) ·
+[awesome-systematic-trading review](research/2026-07-31-awesome-systematic-trading-review.md).
 
 **Context.** Five cycles established that price/vol/volume TA tops out at OOS Sharpe ≈ 0.43
 (diversified equity mean-reversion basket, DD ~7%, 100% positive folds). The base-rate literature
@@ -36,6 +37,8 @@ tests run first and every kill is cheap.
 | 7 | Funding-rate extreme derisk overlay (BTC/ETH) | derivatives positioning | 0.3–0.6 | coin-flip | S | Binance fapi, free |
 | 8 | Earnings-announcement premium / liquid-universe surprise L/S | event-driven | 0.2–0.6 | 25–35% | M (calendar ingest, PIT-hygiene) | Finnhub/FMP free tiers |
 | 9 | Stablecoin supply-growth regime filter | flow | 0.3–0.5 | likely fail | S | DefiLlama, free |
+| 10 | Paired switching SPY vs TLT/AGG (quarterly relative momentum) | cross-asset allocation | 0.3–0.6 | 20–30% | S (bars only) | already have |
+| 11 | Calendar bundle on SPY: turn-of-month / OpEx week / payday (3 pre-registered trials) | calendar anomaly | 0.0–0.4 | 10–20% | ~zero | already have |
 
 \* odds of a *meaningful* pass — see the beta caveat in "Harness prerequisites".
 
@@ -160,6 +163,28 @@ the vol-targeted baseline. Serious reverse-causality evidence and a likely post-
 decoupling; one cheap cycle (DefiLlama, single curl), expect refutation.
 [Details](research/2026-07-08-crypto-nonprice-signals.md) §3.
 
+### 10. Paired switching SPY vs TLT/AGG
+
+**Hypothesis.** Holding whichever of one equity ETF (SPY) / one long-bond ETF (TLT, AGG variant)
+outperformed over the prior quarter, rebalanced quarterly, clears the gate and beats SPY
+buy-and-hold *and* static 60/40 on identical folds. **Why.** First **cross-asset** candidate —
+the 011–012 "closed book" verdict covers choosing among large caps, not between asset classes;
+~4 switches/yr survives any cost assumption; zero integration (bars we have). **Honesty.**
+Stock–bond correlation flipped positive in 2022, weakening the premise; ~6y of data (floor
+2020-07) holds one bond bear; quarterly signals → few exposure changes per fold (use the
+exposure-change trade count, prereq #4). Source: Maewal & Bock,
+[SSRN 1917044](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=1917044), claimed 0.691.
+[Details](research/2026-07-31-awesome-systematic-trading-review.md).
+
+### 11. Calendar bundle on SPY (turn-of-month / OpEx week / payday)
+
+**Hypothesis.** One (any) of three pre-registered day-of-month window longs on SPY —
+turn-of-month, option-expiration week, payday — clears the gate. **Why.** Zero build (calendar
+windows over existing bars), closes the calendar family alongside #3; refutation nearly free.
+**Honesty.** Claimed Sharpes (0.27–0.45) sit *below* our gate pre-decay; three trials counted
+against the multiple-testing budget in one cycle file; expect three kills.
+[Details](research/2026-07-31-awesome-systematic-trading-review.md).
+
 ## Observation track (not gated candidates)
 
 - **Sub-threshold basket observation run** — the 0.43 basket, clearly labelled sub-threshold,
@@ -200,3 +225,7 @@ decoupling; one cheap cycle (DefiLlama, single curl), expect refutation.
 - **Crypto news/social sentiment as standalone timing** — returns lead sentiment, not the reverse
   (Fear & Greed Granger study); at best a risk-off filter someday, expect ~0.
 - **GDELT / macro news indices** — engineering cost out of proportion to daily-equity value.
+- **Crypto daily-turnover anomalies (BTC overnight seasonality, crypto rebalancing premium)** —
+  killed on fee arithmetic alone: daily round trips at Alpaca's 15–25 bps/side cost 8–50%/yr,
+  swamping the claimed pre-cost Sharpes (0.698–0.892). No build unless the fee math is redone and
+  disagrees ([review](research/2026-07-31-awesome-systematic-trading-review.md)).
