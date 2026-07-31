@@ -73,7 +73,9 @@ loop — **research → document → experiment → validate → document**:
 The gate is binding on the money path: an unproven strategy never trades. Never weaken it, cherry-pick
 a passing config, or present a single-name/single-window pass as a proven edge.
 
-**External idea sources.** The local clone `~/code/trading/awesome-systematic-trading` (curated
+**External idea sources — core principle: leveraging another repo's code or documentation never
+means accepting it blindly. Everything external is verified for ourselves, in the form of an
+experiment, before it influences a decision.** The local clone `~/code/trading/awesome-systematic-trading` (curated
 catalog: 40+ strategy papers with reference implementations under `static/strategies/`) is a
 standing source of hypotheses — reviewed and triaged in
 `docs/experiments/research/2026-07-31-awesome-systematic-trading-review.md`. Rules for it and any
