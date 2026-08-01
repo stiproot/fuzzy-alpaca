@@ -9,7 +9,8 @@ four research reports under [`research/`](research/):
 [event-driven/structural](research/2026-07-08-event-driven-structural.md) ·
 [crypto non-price + base rates](research/2026-07-08-crypto-nonprice-signals.md) ·
 [vibe-trading exploration](research/2026-07-08-vibe-trading.md) ·
-[awesome-systematic-trading review](research/2026-07-31-awesome-systematic-trading-review.md).
+[awesome-systematic-trading review](research/2026-07-31-awesome-systematic-trading-review.md) ·
+[hftish + quant-ML review](research/2026-08-01-hftish-and-quant-ml-review.md).
 
 **Context.** Five cycles established that price/vol/volume TA tops out at OOS Sharpe ≈ 0.43
 (diversified equity mean-reversion basket, DD ~7%, 100% positive folds). The base-rate literature
@@ -229,3 +230,13 @@ against the multiple-testing budget in one cycle file; expect three kills.
   killed on fee arithmetic alone: daily round trips at Alpaca's 15–25 bps/side cost 8–50%/yr,
   swamping the claimed pre-cost Sharpes (0.698–0.892). No build unless the fee math is redone and
   disagrees ([review](research/2026-07-31-awesome-systematic-trading-review.md)).
+- **Intraday microstructure scalping (order-book imbalance, penny-spread chasing)** — cannot be
+  gated (needs tick/quote history; free IEX feed is a sliver of consolidated volume), latency
+  arms race at retail, PDT-bound. Structural, not empirical — no new evidence can reopen it
+  without a data+latency stack we won't build
+  ([review](research/2026-08-01-hftish-and-quant-ml-review.md)).
+- **ML/DL price prediction on already-refuted feature sets (LSTM/RL stock predictors)** — the
+  textbook overfit class; higher-capacity models on featureless data multiply multiple-testing
+  risk without new information (de Prado, SSRN 3104816). **Re-entry trigger:** meta-ML (bet
+  sizing / regime classification) only once ≥1 gate-passing alpha sleeve exists
+  ([review](research/2026-08-01-hftish-and-quant-ml-review.md)).

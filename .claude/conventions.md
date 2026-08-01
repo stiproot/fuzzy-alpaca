@@ -75,12 +75,13 @@ a passing config, or present a single-name/single-window pass as a proven edge.
 
 **External idea sources — core principle: leveraging another repo's code or documentation never
 means accepting it blindly. Everything external is verified for ourselves, in the form of an
-experiment, before it influences a decision.** The local clone `~/code/trading/awesome-systematic-trading` (curated
-catalog: 40+ strategy papers with reference implementations under `static/strategies/`) is a
-standing source of hypotheses — reviewed and triaged in
-`docs/experiments/research/2026-07-31-awesome-systematic-trading-review.md`. Rules for it and any
-external repo/paper: claimed results are **priors, never edges** — a candidate enters through the
-backlog and the loop above like any other; **port the signal logic into our harness** (reuse the
+experiment, before it influences a decision.** Repos of interest (local clones under
+`~/code/trading/`) get a written triage review in `docs/experiments/research/` (indexed from the
+backlog header) before anything is leveraged — so far: `awesome-systematic-trading` (2026-07-31),
+`example-hftish` + `Awesome-Quant-Machine-Learning-Trading` (2026-08-01). Rules for any external
+repo/paper: claimed results are **priors, never edges** — a candidate enters through the backlog
+and the loop above like any other; **port the signal logic into our harness** (reuse the
 orchestration engine's existing evaluators) rather than adopting an external backtesting
 framework, so research and live decisions keep sharing one code path; check the
-researched-and-declined list before re-litigating a killed idea.
+researched-and-declined list before re-litigating a killed idea; a review that concludes
+"nothing to leverage" is a valid result and goes on record.
