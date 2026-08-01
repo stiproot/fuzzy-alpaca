@@ -47,6 +47,38 @@ CREATE TABLE IF NOT EXISTS backtests (
     config        jsonb  NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS rebalance_ticks (
+    id           bigserial PRIMARY KEY,
+    ts           timestamptz NOT NULL DEFAULT now(),
+    rebalance_id text NOT NULL,
+    mode         text NOT NULL,
+    equity       text NOT NULL,
+    peak_equity  text NOT NULL,
+    drawdown     double precision NOT NULL,
+    governor     text NOT NULL,
+    gross        double precision,
+    deployable   text,
+    n_names      int NOT NULL DEFAULT 0,
+    planned      int NOT NULL DEFAULT 0,
+    placed       int NOT NULL DEFAULT 0,
+    replayed     int NOT NULL DEFAULT 0,
+    failed       int NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS rebalance_orders (
+    id              bigserial PRIMARY KEY,
+    ts              timestamptz NOT NULL DEFAULT now(),
+    rebalance_id    text NOT NULL,
+    client_order_id text NOT NULL,
+    symbol          text NOT NULL,
+    side            text NOT NULL,
+    qty             text,
+    notional        text,
+    status          text NOT NULL,
+    order_id        text,
+    error           text
+);
+
 CREATE TABLE IF NOT EXISTS proposals (
     id          bigserial PRIMARY KEY,
     ts          timestamptz NOT NULL DEFAULT now(),

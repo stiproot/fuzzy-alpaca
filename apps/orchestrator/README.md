@@ -51,6 +51,26 @@ Key modules:
   never touches live order safety).
 - `domain/gate.py` + `application/gate.py` — the pass/block contract. Default is strict: **block**.
 
+## Beta baseline — the multi-day paper loop
+
+The one gate-clearing construction (equal-weight large-cap hold-all × portfolio vol-target —
+**beta, not alpha**) runs as a persistent paper loop: the `beta-rebalancer` service in the
+root `docker-compose.yml` executes `scripts/rebalance.py --execute --loop 21600` (a tick every
+6h). Each tick re-reads account/positions, applies the drawdown governor (halt buys −10% /
+flatten −15%, peak persisted on the `beta-state` volume), plans banded deltas
+(`application/rebalance.py`), and places idempotent orders (`rebalance_id = bb-{UTC ts}`, fresh
+per tick).
+
+- **Journal:** every tick → one `rebalance_ticks` row (equity, drawdown, governor verdict, order
+  counts; dry runs included); every placed/failed order → one `rebalance_orders` row
+  (`RebalanceJournal` in `infrastructure/journal.py`). This is the realized-vs-expected record
+  the observation track evaluates before any live-money conversation.
+- **Lifecycle:** paper-asserted at startup (exit 1 → `restart: on-failure` retries while the
+  gateway comes up). A governor **flatten exits 0 and stays down** — resuming after a flatten is
+  a human decision. Manual kill switch: `scripts/rebalance.py --kill --execute`.
+- One-off dry run against a local gateway:
+  `GATEWAY_URL=http://localhost:3001 SERVICE_API_KEY=… uv run python scripts/rebalance.py`.
+
 ## Safety
 
 Order mutations are never retried or resubmitted server-side (idempotency via `clientOrderId`);

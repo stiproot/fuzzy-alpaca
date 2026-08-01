@@ -33,7 +33,9 @@ from orchestrator.application.rebalance import (
 from orchestrator.domain.backtest import periods_per_year
 from orchestrator.domain.strategy import Bar
 from orchestrator.infrastructure.bars import lookback_start, url_symbol
+from orchestrator.infrastructure.db import init_schema
 from orchestrator.infrastructure.gateway import GatewayClient
+from orchestrator.infrastructure.journal import RebalanceJournal
 
 # Fixed large-cap allowlist — 55 single names (research BASKET minus the SPY/QQQ ETFs, which would
 # double-count market beta in an equal-weight book).
@@ -115,7 +117,12 @@ async def _assert_paper(gw: GatewayClient) -> bool:
     return True
 
 
-async def tick(gw: GatewayClient, execute: bool, fractionable: dict[str, bool]) -> bool:
+async def tick(
+    gw: GatewayClient,
+    execute: bool,
+    fractionable: dict[str, bool],
+    journal: RebalanceJournal | None = None,
+) -> bool:
     """One rebalance. Returns False if the governor flattened the book (stop the loop)."""
     acct = await gw.get_account()
     pos = await gw.get_positions()
@@ -128,6 +135,20 @@ async def tick(gw: GatewayClient, execute: bool, fractionable: dict[str, bool]) 
 
     gov = governor_decision(_load_peak(), equity)
     _save_peak(gov.peak_equity)
+    mode = "execute" if execute else "dry_run"
+    rebalance_id = f"bb-{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}"
+
+    async def _journal_tick(gross: float | None, deployable: float | None, n_names: int,
+                            planned: int, placed: int, replayed: int, failed: int) -> None:
+        if journal is None:
+            return
+        r = await journal.record_tick(
+            rebalance_id, mode, acct.unwrap().equity, f"{gov.peak_equity:.2f}", gov.drawdown,
+            gov.action, gross, None if deployable is None else f"{deployable:.2f}",
+            n_names, planned, placed, replayed, failed,
+        )
+        if not is_successful(r):
+            print(f"    journal warning: {r.failure()[:60]}")
 
     if gov.action == "flatten":
         print(f"  DRAWDOWN {gov.drawdown:.1%} ≥ flatten threshold → FLATTEN "
@@ -136,6 +157,7 @@ async def tick(gw: GatewayClient, execute: bool, fractionable: dict[str, bool]) 
             await _kill(gw)
         else:
             print("    DRY RUN — would cancel all + flatten.")
+        await _journal_tick(None, None, 0, 0, 0, 0, 0)
         return False
 
     # Flatten any out-of-universe holdings (e.g. stray crypto) via close_position — uniform for
@@ -157,9 +179,8 @@ async def tick(gw: GatewayClient, execute: bool, fractionable: dict[str, bool]) 
                                   periods_per_year(TIMEFRAME, "equity"))
     deployable = min(equity, CAPITAL_BUDGET)  # sparing capital use
     targets = target_notionals(list(aligned), deployable, gross)
-    # Unique per rebalance so clientOrderIds are fresh across runs (idempotency is within a run,
-    # not across them — a fixed id would replay a prior/cancelled order and place nothing).
-    rebalance_id = f"bb-{datetime.now(UTC).strftime('%Y%m%d%H%M%S')}"
+    # rebalance_id is unique per rebalance so clientOrderIds are fresh across runs (idempotency is
+    # within a run, not across them — a fixed id would replay a prior/cancelled order).
     orders = plan_rebalance(
         rebalance_id, targets, positions, prices, fractionable,
         min_order_notional=MIN_ORDER, max_order_notional=MAX_ORDER,
@@ -178,6 +199,7 @@ async def tick(gw: GatewayClient, execute: bool, fractionable: dict[str, bool]) 
             print(f"    would {o.side} {o.symbol} {amt}")
         if len(orders) > 6:
             print(f"    … +{len(orders) - 6} more (run --execute to place)")
+        await _journal_tick(gross, deployable, len(aligned), len(orders), 0, 0, 0)
         return True
 
     placed = replayed = failed = 0
@@ -185,11 +207,21 @@ async def tick(gw: GatewayClient, execute: bool, fractionable: dict[str, bool]) 
         r = await gw.place_order(o)
         if is_successful(r):
             placed += 1
-            replayed += 1 if r.unwrap().idempotent_replay else 0
+            is_replay = r.unwrap().idempotent_replay
+            replayed += 1 if is_replay else 0
+            status, order_id, error = ("replayed" if is_replay else "placed",
+                                       r.unwrap().order_id, None)
         else:
             failed += 1
+            status, order_id, error = "failed", None, r.failure().message[:200]
             print(f"    {o.side} {o.symbol} FAILED: {r.failure().message[:50]}")
+        if journal is not None:
+            jr = await journal.record_order(rebalance_id, o.client_order_id, o.symbol, o.side,
+                                            o.qty, o.notional, status, order_id, error)
+            if not is_successful(jr):
+                print(f"    journal warning: {jr.failure()[:60]}")
     print(f"    placed {placed} ({replayed} idempotent replays), {failed} failed")
+    await _journal_tick(gross, deployable, len(aligned), len(orders), placed, replayed, failed)
     return True
 
 
@@ -201,7 +233,17 @@ async def main() -> None:
         api_key=os.environ.get("SERVICE_API_KEY", "dev-service-key"),
     )
     if not await _assert_paper(gw):
-        return
+        # Non-zero so a restart policy retries while the gateway comes up; a governor flatten
+        # (below) exits 0 and stays down — resuming after a flatten is a human decision.
+        raise SystemExit(1)
+
+    dsn = os.environ.get("DATABASE_URL")
+    journal: RebalanceJournal | None = None
+    if dsn:
+        await init_schema(dsn)
+        journal = RebalanceJournal(dsn)
+    else:
+        print("  (no DATABASE_URL — ticks and orders will not be journaled)")
 
     if "--kill" in argv:
         if execute:
@@ -223,7 +265,7 @@ async def main() -> None:
     if non_frac:
         print(f"  non-fractionable (whole-share qty orders): {non_frac}")
     while True:
-        keep_going = await tick(gw, execute, fractionable)
+        keep_going = await tick(gw, execute, fractionable, journal)
         if not loop_secs or not keep_going:
             break
         await asyncio.sleep(loop_secs)

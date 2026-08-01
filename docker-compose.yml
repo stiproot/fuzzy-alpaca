@@ -81,6 +81,30 @@ services:
       postgres:
         condition: service_healthy
 
+  # Beta-baseline rebalancer — the multi-day paper loop (equal-weight × vol-target, drawdown
+  # governor, journaled). Exits 0 on a governor flatten and STAYS DOWN (restart: on-failure);
+  # resuming after a flatten is a human decision. Paper-asserted at startup.
+  beta-rebalancer:
+    container_name: fa-beta-rebalancer
+    build:
+      context: ./apps/orchestrator
+    command: ["uv", "run", "--no-dev", "python", "scripts/rebalance.py", "--execute", "--loop", "21600"]
+    environment:
+      GATEWAY_URL: "http://gateway:3000"
+      SERVICE_API_KEY: "${SERVICE_API_KEY:-dev-service-key}"
+      DATABASE_URL: "postgresql://alpaca:alpaca@postgres:5432/alpaca"
+      CAPITAL_BUDGET: "${CAPITAL_BUDGET:-30000}"
+      BETA_STATE: "/state/beta-baseline-state.json"
+      PYTHONUNBUFFERED: "1" # else tick output sits block-buffered for hours in the 6h sleep
+    volumes:
+      - beta-state:/state
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+      gateway:
+        condition: service_started
+
   research-agent:
     container_name: fa-research-agent
     build:
@@ -145,3 +169,4 @@ services:
 
 volumes:
   postgres-data:
+  beta-state:

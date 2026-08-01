@@ -1,7 +1,8 @@
 # Plan — Ship the equal-weight beta baseline for a multi-day paper run
 
-*Transient change log. On completion, extract durable knowledge to the permanent docs and mark this
-historical.*
+**HISTORICAL (completed 2026-08-01).** Durable knowledge extracted to
+`apps/orchestrator/README.md` ("Beta baseline — the multi-day paper loop"). The loop runs as the
+`beta-rebalancer` compose service; never cite this plan as current truth.
 
 ## Why
 
@@ -72,8 +73,8 @@ Weeks of paper before any live consideration, per the validation pipeline.
 | Fix idempotency scope (unique rebalance id) | ✅ done | Fixed literal `beta-baseline` id made re-runs replay prior/cancelled orders (place nothing). Now `bb-{UTC timestamp}` per rebalance — fresh clientOrderIds across runs, still deterministic within a run. |
 | Re-execute the corrected sparing book | ✅ done (2026-07-12) | 55 orders (54 buys + 1 NVDA trim), **0 replays, 0 failures**, ~$29.3k reserved (sparing), HON→qty 2, BTC/USD closed. Queued for Monday's open. |
 | **Verify fills at Monday open** | ✅ done (2026-07-13) | Book fully materialized: **55/55 names filled, 0 open orders**, invested $29,854 (~$30k budget), per-name min $443 / median $545 / max $573, NVDA trimmed $832→$530, HON = 2 whole shares, no strays. On-target equal-weight beta book, live on paper. |
-| Journal orders + decisions | todo | reuse `DecisionsJournal`; consider an orders table. |
-| Enable `--loop` for the multi-day run | todo | needs a deployed host (docker/cron) to persist for days; each tick now gets a fresh rebalance id. |
+| Journal orders + decisions | ✅ done (2026-08-01) | `RebalanceJournal` (`infrastructure/journal.py`) + `rebalance_ticks`/`rebalance_orders` tables (`db.py`); one row per tick (dry runs + governor verdicts included), one per placed/failed order; journal failures warn, never crash the loop. |
+| Enable `--loop` for the multi-day run | ✅ done (2026-08-01) | `beta-rebalancer` compose service (orchestrator image + `COPY scripts`), `--execute --loop 21600`, `PYTHONUNBUFFERED=1`, peak state on a `beta-state` volume. `restart: on-failure` + paper-assert exits 1: gateway-down retries, **governor flatten exits 0 and stays down** (resume is a human decision). Verified live: first two ticks journaled (equity $100,129, dd 0.0%, 0 orders — book within band). |
 
 ## Deltas from plan
 
