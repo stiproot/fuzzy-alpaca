@@ -1,0 +1,12 @@
+# The h revision this repo runs on. COMMIT THIS FILE — it is what makes an h upgrade a
+# reviewable change rather than something that happens to a machine.
+#
+# repo:    the h source the pin refers to (a GitHub https URL — the plugin marketplace reads it)
+# commit:  the exact revision (a full sha — a branch or tag name here would defeat the pin)
+# release: the h release that commit is, when it is one (informational; the sha is what runs)
+#
+# `.h/bin/h` runs exactly this commit (built once by uv, then cached), unless this clone names a
+# checkout in the gitignored `.h/h.local.lock` (`h workspaces shim`). Move the pin with
+# `h workspaces pin --latest` (or `h workspaces pin vX.Y.Z`) and commit the diff: it is the record.
+repo = "https://github.com/stiproot/h"
+commit = "79be3b28413986c9e6dbb703cc8f256279e213f4"

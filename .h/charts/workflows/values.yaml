@@ -1,0 +1,8 @@
+# Fire-time identity defaults: a template's `params` read these, and `--agent` overrides them per
+# fire. The runner maps run-claude → the operator's authenticated claude CLI.
+agentId: claude-agent
+runActivity: run-claude
+
+# One block per template. The skeleton's block — delete it with the skeleton:
+doThing:
+  env: "local"        # pin the safe environment as the default

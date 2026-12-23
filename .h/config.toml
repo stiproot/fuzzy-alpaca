@@ -1,0 +1,65 @@
+# h consumer config — discovered by the h CLI walking up from cwd, so any `h` invocation from
+# inside this repo resolves these without exported env vars. Env vars win per setting; relative
+# paths resolve against this repo's root; `~` expands. Unknown keys fail loud.
+#
+# Written by `h workspaces init`. Commit it; .h/.gitignore says what stays out.
+charts_dir = ".h/charts"
+
+# This workspace's state lives in .h/ beside this file, gitignored: the node's store (.h/nats), the
+# run ledger (.h/runs) and the verify-slot key (.h/verify-slots). A worktree of this repo reaches
+# the same three through its owning clone.
+#
+# Optional — uncomment to move one of them. Where the clones of OTHER repositories are found is
+# this machine's own: `clones_dir` in the gitignored .h/config.local.toml (no default here).
+# worktrees_dir = "~/code/h-worktrees"          # where h cuts worktrees (default: ../h-worktrees)
+# runs_dir      = "~/h-state/runs"              # the run ledger
+# dotenv        = "~/.h/.env"                   # agent credentials filling gaps the shell leaves
+# events_store  = "~/h-state/nats"              # the NATS + run store
+# events_port   = 4224                          # this workspace's nats port (default 4222);
+#                                               # set one per workspace to run two side by side.
+# # Pick a port `ss -ltn` does not list: the h-node
+#                                               # CONTAINER recipe publishes ITS nats at 4223.
+# verify_slots  = 2                             # how many wrapped verification gates may run on
+#                                               # this host (default max(1, cores/4)); see
+#                                               # `h doctor`'s verify slots row.
+# plans_dir = "docs/plans"  # campaign tracking (driver's log)
+
+# Each workspace on this machine runs its own node, so each needs its own port: 4222 is h's own.
+events_port = 4229
+
+# The repository's own secrets: its gitignored .env, seeded into each worktree below.
+workspace_dotenv = ".env"
+
+[github]
+implementer_credential = "app"
+
+[github.implementer_app]
+app_id = "5482803"
+installation_id = 175527311
+
+# Reviews are read and posted as h-reviewer[bot], through the hosted reviewer MCP.
+[github.reviewer_app]
+app_id = "5422064"
+installation_id = 174020766
+
+[github.reviewer_mcp]
+url = "https://ajcjounhwukqzsnbdkep.supabase.co/functions/v1/h-reviewer-gh-mcp"
+
+# The reviewer's approval is the merge gate: a CLEAN verdict from a two-provider panel, every
+# review thread resolved, at the pinned head. CI's required checks still bind through the ruleset.
+[github.reviewer_gate]
+approve = true
+auto_merge = true
+merge_method = "squash"
+
+[github.reviewer_gate.rules]
+verdict_clean = true
+min_panelists = 2
+distinct_providers = true
+sweep_green = false
+threads_resolved = true
+head_pinned = true
+
+# git worktree add leaves gitignored files behind, so the repository's .env is copied in.
+[worktrees]
+seed = [".env"]
