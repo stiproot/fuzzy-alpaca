@@ -1,5 +1,14 @@
 {
   "enabledPlugins": {
-    "effect-claude-primitives@effect-primitives": true
+    "effect-claude-primitives@effect-primitives": true,
+    "h@h-marketplace": true
+  },
+  "extraKnownMarketplaces": {
+    "h-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "stiproot/h"
+      }
+    }
   }
 }

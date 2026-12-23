@@ -1,0 +1,14 @@
+# h's own ignore rules, kept INSIDE .h/ so h never edits this repo's root .gitignore.
+# Everything else under .h/ is committed: config, pin, charts.
+venv/
+bin/
+# The local override naming an h checkout (`h workspaces shim`): a path on one machine.
+h.local.lock
+# Each agent run's own Claude config home and the workspace's plugin cache — never $HOME/.claude.
+agent-state/
+# This workspace's state on this machine: the node's store, the run ledger, the verify-slot key.
+nats/
+runs/
+verify-slots/
+# This machine's own override (verify_slots, clones_dir, disabled, the reviewer gate): never shared.
+config.local.toml

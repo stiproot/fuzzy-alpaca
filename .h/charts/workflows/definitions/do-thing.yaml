@@ -1,0 +1,44 @@
+# do-thing workflow — one sentence on what it drives, and through which of this repo's tools
+# (MCP servers, scripts). Its fire-time params are the ones declared under `params`.
+#
+# Run:  h workflow run do-thing
+#
+# `{{params.x}}` is a RUNTIME token, filled at fire time. A key starting with `$` is a COMPOSE
+# rule: `$include` splices a fragment (h's stock ones are on the search path), `$contract` and
+# `$outputContract` read a schema declared under `contracts`.
+role: standalone
+contracts:
+  doThing:
+    type: object
+    required:
+      - status
+      - notes
+    properties:
+      status:
+        type: string
+        description: completed | incomplete | failed
+      notes:
+        type: string
+        description: frictions worth fixing — tools that refused, rules that surprised; empty if none
+params:
+  runActivity: { value: runActivity, default: run-claude }
+  agentId: { value: agentId }
+  env: { value: doThing.env }
+steps:
+  - id: work
+    activity: "{{params.runActivity}}"
+    input:
+      outputContract: { $contract: doThing }
+      task:
+        $text:
+          - $include: process-hygiene
+          - |-
+
+            <the whole brief: goal, the tools to use, the decision rules, what done looks like.
+            The agent starts cold — this prose is everything it knows about the domain. Refuse
+            dangerous targets here explicitly, e.g.: if env is not "local", STOP and report.>
+
+            Environment: {{params.env}}
+          - ""
+          - $outputContract: doThing
+outputs: { $contract: doThing }
